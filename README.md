@@ -97,10 +97,18 @@ those patches.
 **Day / Night studio lighting:** the site defaults to Dark Mode (semi-dark
 studio ambience, lowered zebra blinds, glowing chandelier, pendants and ring
 lights). Toggling the header Day/Night switch lazily loads the Daylight studio
-panorama (`studio-360-light-{4k,6k}.webp`) and 3-channel blind/light control
-map (`studio-360-lightmap.webp`), smoothly animating the zebra blinds rolling
+panorama (`studio-360-light-{4k,6k}.webp`) and RGBA control map
+(`studio-360-lightmap.webp`: R window/blind mask, G blind height, B ignition
+delay, A evening light pools), smoothly animating the zebra blinds rolling
 up/down behind the chairs and staging fixture/ring-light ignition while coupling
-the page UI between Obsidian Dark and Daylight Limestone themes.
+the page UI between Obsidian Dark and Daylight Limestone themes. The page theme
+flips when the blinds start moving; its colour transitions are paused and
+scrubbed each frame to the blind coverage (as is the hero veil crossfade), so the
+UI and blinds finish together. Both masters are
+full-resolution photographic retouches of the original studio (real fabric
+blinds, switched-off ring lights and pendants, real window view); the lounge
+blind stays closed in both modes. The evening mood is applied in the shader from
+the alpha pool map, so dark mode keeps the photo's native sharpness.
 
 WebGL or texture failure leaves a static studio background with working content
 and booking. Context restoration recovers the interactive view.

@@ -277,34 +277,127 @@ function readSavedTheme() {
   try { return localStorage.getItem('shakur-theme') === 'light' ? 'light' : 'dark'; }
   catch { return 'dark'; }
 }
-function syncThemeUI() {
-  const isLight = theme === 'light';
-  document.documentElement.dataset.theme = theme;
-  if (themeMeta) themeMeta.content = isLight ? '#f3eee5' : '#0b0a09';
+const THEME_SECONDS = 1.45;
+// The shader rolls the blinds while uDark moves through [0, BLINDS_END] (blindsP = smoothstep(0, 0.62, uDark)).
+const BLINDS_END = 0.62;
+let themeRequest = 0;
+let themeShift = null;
+let themeShiftFrom = 0;
+let veilBlinds = -1;
+const veilEl = $('.veil');
+function blindsAt(dark) {
+  const x = clamp(dark / BLINDS_END, 0, 1);
+  return x * x * (3 - 2 * x);
+}
+// Page daylight amount implied by the rendered blinds: 0 fully down (dark), 1 fully up (light).
+const daylightAt = (dark) => 1 - blindsAt(dark);
+// The hero veil crossfades with exactly the blind coverage rendered in the shader.
+function syncVeil(dark) {
+  const value = Math.round(blindsAt(dark) * 1000) / 1000;
+  if (value === veilBlinds || !veilEl) return;
+  veilBlinds = value;
+  veilEl.style.setProperty('--blinds', String(value));
+}
+function syncThemeControl() {
   if (!themeBtn) return;
+  const isLight = theme === 'light';
   themeBtn.hidden = false;
   themeBtn.setAttribute('aria-pressed', String(isLight));
   themeBtn.setAttribute('aria-label', isLight ? 'Switch to dark mode' : 'Switch to daylight mode');
   $('.theme-toggle__icon', themeBtn).textContent = isLight ? '☾' : '☀';
   $('.theme-toggle__label', themeBtn).textContent = isLight ? 'Night' : 'Day';
 }
+function setPageTheme() {
+  document.documentElement.dataset.theme = theme;
+  if (themeMeta) themeMeta.content = theme === 'light' ? '#f3eee5' : '#0b0a09';
+}
+function endThemeShift() {
+  if (!themeShift) return;
+  clearTimeout(themeShift.timer);
+  themeShift.anims.forEach(([anim]) => { try { anim.finish(); } catch { /* already replaced */ } });
+  // Offscreen content can start its theme transitions late; settle those too.
+  if (themeShift.before) {
+    document.getAnimations().forEach((anim) => {
+      if (anim instanceof CSSTransition && !themeShift.before.has(anim)) { try { anim.finish(); } catch { /* idle */ } }
+    });
+  }
+  themeShift = null;
+  document.documentElement.classList.remove('theme-shift');
+}
+function applyPageTheme() {
+  endThemeShift();
+  setPageTheme();
+  syncVeil(themeAnim.dark);
+}
+// Flips the page theme with its colour transitions paused, so each frame can scrub them to the blinds.
+function startThemeShift(from) {
+  // Paused transitions from an interrupted shift are replaced by the browser from their current colour.
+  if (themeShift) clearTimeout(themeShift.timer);
+  themeShift = null;
+  const root = document.documentElement;
+  const scrub = typeof document.getAnimations === 'function' && typeof CSSTransition === 'function';
+  const before = scrub ? new Set(document.getAnimations()) : null;
+  root.style.setProperty('--theme-shift-ease', scrub ? 'linear' : 'ease-in-out');
+  root.classList.add('theme-shift');
+  setPageTheme();
+  const anims = scrub
+    ? document.getAnimations().filter((anim) => anim instanceof CSSTransition && !before.has(anim))
+      .map((anim) => { anim.pause(); return [anim, Number(anim.effect.getComputedTiming().duration) || 0]; })
+    : [];
+  themeShift = { dir: theme, from, anims, before, timer: scrub ? 0 : setTimeout(endThemeShift, 900) };
+}
+// Called on every tween update: the page theme flips when the blinds start moving and tracks their travel.
+function stepThemeShift() {
+  syncVeil(themeAnim.dark);
+  const light = daylightAt(themeAnim.dark);
+  const root = document.documentElement;
+  if (root.dataset.theme !== theme) {
+    const moving = theme === 'light' ? light > themeShiftFrom + 0.002 : light < themeShiftFrom - 0.002;
+    if (!moving) return;
+    startThemeShift(themeShiftFrom);
+  }
+  if (!themeShift || themeShift.dir !== theme) return;
+  const { from } = themeShift;
+  const span = theme === 'light' ? 1 - from : from;
+  const progress = span > 1e-4 ? clamp(theme === 'light' ? (light - from) / span : (from - light) / span, 0, 1) : 1;
+  for (const [anim, duration] of themeShift.anims) {
+    try { anim.currentTime = progress * duration; } catch { /* replaced by a newer transition */ }
+  }
+}
 async function setTheme(next, immediate = false) {
   theme = next === 'light' ? 'light' : 'dark';
-  syncThemeUI();
+  const request = ++themeRequest;
+  syncThemeControl();
   try { localStorage.setItem('shakur-theme', theme); } catch { /* private mode */ }
   const target = theme === 'dark' ? 1 : 0;
-  if (theme === 'light' && !lightReady) await loadLightAssets(true);
-  if (!lightReady) { themeAnim.dark = target; return; }
-  if (immediate || reduced) {
+  if (theme === 'light' && !lightReady) {
+    themeBtn?.setAttribute('aria-busy', 'true');
+    await loadLightAssets(true);
+    if (request === themeRequest) themeBtn?.removeAttribute('aria-busy');
+  }
+  if (request !== themeRequest) return;
+  if (!lightReady || immediate || reduced) {
     gsap.killTweensOf(themeAnim);
     themeAnim.dark = target;
-  } else {
-    gsap.to(themeAnim, { dark: target, duration: 1.45, ease: 'power2.inOut', overwrite: true });
+    applyPageTheme();
+    return;
   }
+  // A shift already heading this way keeps its own start point; otherwise start from the current blinds.
+  if (!(themeShift && themeShift.dir === theme)) themeShiftFrom = daylightAt(themeAnim.dark);
+  gsap.to(themeAnim, {
+    dark: target, duration: THEME_SECONDS, ease: 'power2.inOut', overwrite: true,
+    onUpdate: stepThemeShift,
+    onComplete() {
+      stepThemeShift();
+      endThemeShift();
+      if (document.documentElement.dataset.theme !== theme) applyPageTheme();
+    },
+  });
 }
 theme = readSavedTheme();
 themeAnim.dark = theme === 'dark' ? 1 : 0;
-syncThemeUI();
+syncThemeControl();
+applyPageTheme();
 themeBtn?.addEventListener('click', () => { void setTheme(theme === 'dark' ? 'light' : 'dark'); });
 document.addEventListener('focusin', (e) => {
   if (!e.target.closest('.nav')) closeMenu();
@@ -950,7 +1043,7 @@ function initScene() {
   material = new THREE.ShaderMaterial({
     uniforms: {
       uTexA: { value: null }, uTexB: { value: null }, uMix: { value: 0 },
-      uTexLight: { value: null }, uLightMap: { value: null }, uHasLight: { value: 0 }, uDark: { value: 1 },
+      uTexLight: { value: null }, uLightMap: { value: null }, uHasLight: { value: 0 }, uDark: { value: 1 }, uMood: { value: 0 },
       uPatch: { value: null }, uPatchLight: { value: null }, uPatchRect: { value: new THREE.Vector4(...PANORAMA.mobilePatchRect) }, uPatchMix: { value: 0 },
       uBiasA: { value: 4.5 }, uBiasB: { value: 4.5 }, uBiasLight: { value: 5.5 },
       uSpot: { value: new THREE.Vector3() }, uAmbient: { value: .85 },
@@ -965,7 +1058,7 @@ function initScene() {
     fragmentShader: `
       uniform sampler2D uTexA, uTexB, uTexLight, uLightMap, uPatch, uPatchLight;
       uniform vec4 uPatchRect;
-      uniform float uMix, uHasLight, uDark, uPatchMix, uBiasA, uBiasB, uBiasLight, uAmbient, uSpotSize, uTime;
+      uniform float uMix, uHasLight, uDark, uMood, uPatchMix, uBiasA, uBiasB, uBiasLight, uAmbient, uSpotSize, uTime;
       uniform vec3 uSpot;
       varying vec3 vDir;
       void main() {
@@ -996,6 +1089,12 @@ function initScene() {
         vec3 c = cDark;
         vec3 glow = glowDark;
         float darkAmt = 1.0;
+        float pool = 1.0;
+        vec4 lm = vec4(0.0, 1.0, 0.0, 1.0);
+        if (uHasLight > 0.5) {
+          lm = texture2D(uLightMap, vec2(fract(uv.x), uv.y));
+          pool = lm.a;
+        }
         if (uHasLight > 0.5 && uDark < 0.999) {
           vec3 cLight = textureGrad(uTexLight, uv, dx, dy).rgb;
           vec3 glowLight = texture2D(uTexLight, uv, uBiasLight).rgb;
@@ -1003,7 +1102,6 @@ function initScene() {
             cLight = mix(cLight, textureGrad(uPatchLight, puv, pdx, pdy).rgb, pm);
             glowLight = mix(glowLight, textureGrad(uPatchLight, puv, pdx * 45.2548, pdy * 45.2548).rgb, pm);
           }
-          vec3 lm = texture2D(uLightMap, vec2(fract(uv.x), uv.y)).rgb;
           // Phase 1: zebra roller blinds glide down behind foreground chairs & ring lights
           float blindsP = smoothstep(0.0, 0.62, uDark);
           float blindCover = 1.0 - smoothstep(blindsP - 0.018, blindsP + 0.018, lm.g);
@@ -1019,6 +1117,9 @@ function initScene() {
           glow = mix(glowLight * 0.25, glowDark, mixAmt);
           darkAmt = smoothstep(0.14, 0.84, uDark);
         }
+        // Evening mood: rooms fall into soft shadow outside the ring, pendant and blind light pools
+        c *= mix(1.0, mix(0.46, 1.0, pool), darkAmt * uMood);
+        c *= mix(1.04, 1.0, darkAmt);
         float lum = dot(c, vec3(0.2126, 0.7152, 0.0722));
         vec3 satTint = mix(vec3(1.0, 1.0, 1.0), vec3(1.04, 0.99, 0.92), darkAmt);
         c = pow(mix(vec3(lum), c, mix(0.96, 0.85, darkAmt)), vec3(mix(1.02, 1.12, darkAmt))) * satTint;
@@ -1305,6 +1406,8 @@ function tick(time, deltaTime) {
   u.uAmbient.value = cam.ambient;
   u.uSpotSize.value = cam.spotSize;
   u.uDark.value = themeAnim.dark;
+  syncVeil(themeAnim.dark);
+  if (lightReady && u.uMood.value < 1) u.uMood.value = capture || reduced ? 1 : Math.min(1, u.uMood.value + dt / 1.8);
   if (texturePatch && patchMix < 1) patchMix = capture || reduced ? 1 : Math.min(1, patchMix + dt * 3);
   u.uPatchMix.value = mobile() && texturePatch ? patchMix : 0;
   direction(cam.spotLon, cam.spotLat, u.uSpot.value);

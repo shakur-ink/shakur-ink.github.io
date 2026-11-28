@@ -63,13 +63,20 @@ button { font: inherit; color: inherit; }
 
 .veil {
   position: fixed; inset: 0; z-index: 2; pointer-events: none;
+  transition: background-color 0.8s var(--ease);
+}
+/* Dark (::before) and daylight (::after) veils crossfade with the panorama blinds (--blinds: 1 down, 0 up) */
+.veil::before,
+.veil::after { content: ''; position: absolute; inset: 0; }
+.veil::before { opacity: var(--blinds, 1); }
+.veil::after { opacity: calc(1 - var(--blinds, 1)); }
+.veil::before {
   background:
     linear-gradient(90deg, rgba(11, 10, 9, 0.78) 0%, rgba(11, 10, 9, 0.25) 42%, transparent 68%),
     linear-gradient(0deg, rgba(11, 10, 9, 0.85) 0%, transparent 32%),
     linear-gradient(180deg, rgba(11, 10, 9, 0.6) 0%, transparent 18%);
-  transition: background-color 0.8s var(--ease);
 }
-[data-mode='explore'] .veil { background: linear-gradient(0deg, rgba(11, 10, 9, 0.7) 0%, transparent 30%); }
+[data-mode='explore'] .veil::before { background: linear-gradient(0deg, rgba(11, 10, 9, 0.7) 0%, transparent 30%); }
 .past-journey .veil { background-color: rgba(11, 10, 9, 0.7); }
 
 .grain {
@@ -534,7 +541,7 @@ body::before { content: ''; position: fixed; inset: 0; background: var(--ink) ur
   .btn { min-height: 44px; }
   .nav__book { --pad: 10px 14px; font-size: 11px; letter-spacing: .08em; white-space: nowrap; }
   .rail { display: none; }
-  .veil {
+  .veil::before {
     background:
       linear-gradient(0deg, rgba(11, 10, 9, 0.96) 0%, rgba(11, 10, 9, 0.84) 44%, rgba(11, 10, 9, 0.5) 62%, transparent 84%),
       linear-gradient(180deg, rgba(11, 10, 9, 0.6) 0%, transparent 16%);
@@ -638,7 +645,7 @@ body::before { content: ''; position: fixed; inset: 0; background: var(--ink) ur
   .hero__sub, .hero__cta { margin-top: 10px; }
   .panel { width: min(44%, 420px); }
   .portfolio-gallery { grid-auto-columns: min(60vw, 65svh); }
-  .veil { background: linear-gradient(90deg, rgba(11, 10, 9, .92), rgba(11, 10, 9, .7) 40%, transparent 70%); }
+  .veil::before { background: linear-gradient(90deg, rgba(11, 10, 9, .92), rgba(11, 10, 9, .7) 40%, transparent 70%); }
 }
 
 @media (max-height: 600px) and (min-width: 821px) and (hover: hover) {
@@ -930,13 +937,13 @@ body::before { content: ''; position: fixed; inset: 0; background: var(--ink) ur
 [data-theme='light'] body { transition: background-color 0.8s var(--ease), color 0.6s var(--ease); }
 [data-theme='light'] body::before { background: var(--ink) url('/media/studio-360-light-4k.webp') 48% center / cover; }
 [data-theme='light'] .grain { opacity: 0.035; }
-[data-theme='light'] .veil {
+.veil::after {
   background:
     linear-gradient(90deg, rgba(243, 238, 229, 0.88) 0%, rgba(243, 238, 229, 0.44) 44%, transparent 70%),
     linear-gradient(0deg, rgba(243, 238, 229, 0.88) 0%, transparent 34%),
     linear-gradient(180deg, rgba(243, 238, 229, 0.68) 0%, transparent 18%);
 }
-[data-theme='light'] [data-mode='explore'] .veil {
+[data-mode='explore'] .veil::after {
   background: linear-gradient(0deg, rgba(243, 238, 229, 0.74) 0%, transparent 30%);
 }
 [data-theme='light'] .past-journey .veil { background-color: rgba(243, 238, 229, 0.74); }
@@ -1014,10 +1021,26 @@ body::before { content: ''; position: fixed; inset: 0; background: var(--ink) ur
   [data-theme='light'] .nav { background: linear-gradient(var(--ink), rgba(243, 238, 229, 0.78) 75%, transparent); }
   [data-theme='light'] .nav__toggle,
   [data-theme='light'] .theme-toggle { background: rgba(246, 242, 234, 0.88); }
-  [data-theme='light'] .veil {
+  .veil::after {
     background:
       linear-gradient(0deg, rgba(243, 238, 229, 0.96) 0%, rgba(243, 238, 229, 0.84) 44%, rgba(243, 238, 229, 0.46) 62%, transparent 84%),
       linear-gradient(180deg, rgba(243, 238, 229, 0.65) 0%, transparent 16%);
   }
   [data-theme='light'] .panel { background-color: rgba(246, 242, 234, 0.9); }
+}
+
+/* Theme change: main.js pauses these colour transitions and scrubs them with the panorama blinds */
+.theme-shift,
+.theme-shift *,
+.theme-shift *::before,
+.theme-shift *::after {
+  transition-property: color, background-color, border-color, outline-color, text-decoration-color, box-shadow, text-shadow, -webkit-text-stroke-color, fill, stroke !important;
+  transition-duration: 0.8s !important;
+  transition-timing-function: var(--theme-shift-ease, ease-in-out) !important;
+  transition-delay: 0s !important;
+}
+.theme-toggle[aria-busy='true'] .theme-toggle__icon { animation: theme-wait 1s ease-in-out infinite; }
+@keyframes theme-wait { 50% { opacity: 0.35; } }
+@media (prefers-reduced-motion: reduce) {
+  .theme-toggle[aria-busy='true'] .theme-toggle__icon { animation: none; }
 }
