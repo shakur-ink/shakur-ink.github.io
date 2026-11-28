@@ -1,0 +1,62 @@
+You are producing two original, seamless website background films for Shakur Ink,
+a tattoo studio in Nairobi. This is NOT a request to build or publish a website.
+
+COST GATE
+Use the Higgsfield chat integration supported by my account. Before EVERY image,
+video or audio generation, verify the exact current model, limits and account
+entitlement, and confirm that this generation costs 0 credits under an active
+unlimited offer (use_unlim: true where supported). Do not assume a trial is active
+from an old message. If any generation costs credits, or zero cost cannot be
+verified, STOP and ask me. Do not use the CLI or web generator as a workaround.
+Do not use any of my paid balance, free-second packs or one-off offers without
+separate approval. Do not publish anything.
+
+REFERENCES
+Use the supplied start and end images as exact composition anchors:
+- Desktop: refs/start-desktop.png -> refs/end-desktop.png, 1280 x 720.
+- Mobile: refs/start-mobile.png -> refs/end-mobile.png, 720 x 1280.
+- refs/lounge.png and station-*.png establish the same room and furniture.
+- refs/shop-chandelier.png and refs/shop-lounge.png show real details to preserve.
+The references are photographs/captures of the same studio, not separate scenes.
+
+Prefer direct image-to-video from these anchors; do not generate extra keyframes
+unless needed, and only after passing the cost gate. If supported, use both start
+and end frames. Otherwise explain the limitation before spending anything.
+
+VIDEO BRIEF
+One continuous, very slow, controlled camera pan, beginning in the chandelier
+composition and ending at the lounge composition. Rotate from a fixed camera
+position; avoid a travelling dolly that invents room geometry. Reveal the warm
+metal chandelier, amber pendant lighting, dark seats and thin gold picture
+frames, with restrained deep-blue ambient accents. Dark, rich but readable:
+retain shadow detail and keep the reference exposure/colour consistent at both
+ends. Quiet editorial atmosphere, intimate and welcoming, not a nightclub.
+
+Preserve the exact floor plan, furniture, stations, wall art placement, ceiling
+height, chandelier silhouette and lighting positions. Minimal environmental
+motion. No cuts, speed ramps, zoom jumps, shaking, warped tiles, breathing walls,
+moving furniture, added equipment or changing light sources. No people or hands.
+Do not feature identifiable faces in wall art; keep distant portraits soft.
+No readable text, captions, signatures, watermarks, brand labels or added logos.
+The website supplies all typography and interactive controls separately.
+
+OUTPUTS
+1. Confirm current availability of Seedance 2.0 (catalog ID seedance_2_0), 720p,
+   15 seconds, 16:9. Generate clips/film_desktop.mp4.
+2. After desktop finishes, generate the matching 9:16 version from the MOBILE
+   anchors, 720p, 15 seconds: clips/film_mobile.mp4. Recompose for portrait rather
+   than cropping the desktop film. Maintain the same pacing and room details.
+Queue one video at a time. If the model or duration differs in the current
+catalog, explain the available options instead of silently switching to a paid
+model.
+3. Optional only if verified zero-cost: a quiet seamless room-tone ambience,
+   no music, voices or identifiable sounds: audio/ambience.mp3. No autoplay is
+   needed; the website has a sound toggle.
+
+Provide named download links for every completed output. Report any framing or
+continuity limitations honestly. Do not claim that an unverified generation is
+free or that an enquiry has been sent.
+
+AFTER DOWNLOAD (local website)
+npm run film -- /path/to/film_desktop.mp4 /path/to/film_mobile.mp4
+Copy optional ambience.mp3 into public/media/ambience.mp3.

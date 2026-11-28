@@ -1,0 +1,118 @@
+# Shakur Ink — studio website
+
+An immersive, scroll-driven panorama tour with four artist stations, drag-to-look
+controls and a WhatsApp enquiry form. This is a spherical photo viewer, not a
+geometrically reconstructed room: it rotates the view without inventing parallax.
+
+On phones, **Menu** jumps to a section without walking every station. Tap a
+station’s work preview to land on that artist’s gallery, then swipe across the
+pieces. Booking keeps the close control in view while the form scrolls.
+
+```bash
+npm install
+npm run dev      # http://localhost:5173
+npm run build    # static files in dist/ — host on Netlify, Vercel, Cloudflare Pages, etc.
+npm test
+npm run test:e2e # Chromium desktop + phone viewport; requires ffmpeg
+```
+
+If browser tests report that Chromium is missing, run `npx playwright install chromium`.
+End-to-end tests intercept WhatsApp destinations locally: they never send a message.
+
+## Before publishing
+
+Edit `src/config.js`:
+- Each `ARTISTS` entry has its own WhatsApp/phone number (international digits only)
+  and Instagram handle. Bookings go to the artist selected at submission time.
+  Leave `SHOP.whatsapp` empty unless there is a separate studio inbox for “Any artist.”
+- Confirm the address, maps URL, opening hours and public site URL.
+  The public URL makes canonical and social-image URLs absolute.
+- Confirm all artist specialities, bios and station positions with the studio.
+  The current artist copy is draft content, not a verified portfolio.
+- “See the work” displays the first six posts from each artist's public
+  Instagram grid (pinned posts included) as local preview images, with dates
+  and links to the originals. The images were fetched from the public post
+  pages in November 2026; this is a curated snapshot, not an automatically
+  refreshed Instagram feed. Refresh by adding image files under
+  `public/media/work/` and updating each artist's `work` entries with `src`,
+  `post`, `posted` and descriptive `alt` text. Each station card previews three
+  pieces and links to `#work-{id}`, which opens that artist's tab in the
+  portfolio section. Without JavaScript, all portfolios show stacked.
+- **Studio supplies (`STORE` in `src/config.js`):** powers the 360° Supply
+  Cabinet stop (`#store-stop`, `lon: 335, lat: -8`), the glowing Supplies
+  hotspot and Explore chip, and the `#store` catalog. Product photos live under
+  `public/media/store/`. Add new categories or product entries to `STORE` and
+  rebuild; all supply-list and single-item WhatsApp enquiries route straight to
+  Shakur (`STORE.ownerId`).
+- Review the FAQ, age requirement and session copy with the studio. No price,
+  deposit amount, hygiene certification or free touch-up promise is invented.
+
+Booking is an **enquiry**, not an appointment reservation or payment. Details stay
+in the browser until the visitor opens WhatsApp and sends the message. The page
+does not save booking details to a server.
+
+`src/content.js` renders artists, FAQs, navigation and metadata into HTML at build
+time. Rebuild after changing config. Without JavaScript, visitors can still read
+the page and follow a configured WhatsApp link.
+
+## Add the Higgsfield film (optional)
+
+Paste `higgsfield/PROMPT.txt` into the supported Higgsfield chat integration and
+attach the matching images in `higgsfield/refs/`. No generation or credits are
+included in this project. Confirm that each generation costs **zero credits**
+before proceeding. Download the two clips, then:
+
+```bash
+npm run film -- ~/Downloads/film_desktop.mp4 ~/Downloads/film_mobile.mp4
+```
+
+The desktop and phone films are independent: `public/media/film.mp4` (16:9) and
+`public/media/film-mobile.mp4` (9:16). They appear **after the hero**, before the
+lounge. Missing, slow or invalid media removes that chapter; there is no blank
+scroll gap. The visitor's initial viewport selects the film. Reload after
+switching between desktop and phone layouts to select the other asset.
+
+Optional `public/media/ambience.mp3` adds an explicit sound toggle; sound is off
+by default and pauses when the page is hidden. Save-data / 2G visitors skip media
+and high-resolution upgrades. Reduced-motion visitors skip the film and
+decorative motion.
+
+## Sharper studio
+
+The 2K JPG loads first with real download progress; a 4K (phone) or 6K (desktop)
+WebP fades in afterward. DPR is capped at 1.5. The cleaned master is kept in
+`source-media/`, outside the public download. Preserve the 2:1 framing when
+replacing assets. Station coordinates use `lon = x / width * 360` and
+`lat = 90 - y / height * 180`.
+
+The retouched chandelier was composited upright for the angled desktop hero
+view, so on phones—where the camera faces it more directly—it would otherwise
+appear tilted. Phone layouts (`mobile()`) alone load a small equirectangular
+`public/media/studio-360-chandelier-mobile.webp` (Dark Mode) and
+`public/media/studio-360-chandelier-mobile-light.webp` (Light Mode), configured
+in `PANORAMA` in `src/config.js`, blend seamlessly in the shader only on
+`mobile()` layouts. Desktop and 1024px+ tablet views do not fetch or apply
+those patches.
+
+**Day / Night studio lighting:** the site defaults to Dark Mode (semi-dark
+studio ambience, lowered zebra blinds, glowing chandelier, pendants and ring
+lights). Toggling the header Day/Night switch lazily loads the Daylight studio
+panorama (`studio-360-light-{4k,6k}.webp`) and 3-channel blind/light control
+map (`studio-360-lightmap.webp`), smoothly animating the zebra blinds rolling
+up/down behind the chairs and staging fixture/ring-light ignition while coupling
+the page UI between Obsidian Dark and Daylight Limestone themes.
+
+WebGL or texture failure leaves a static studio background with working content
+and booking. Context restoration recovers the interactive view.
+
+## Reference exports
+
+With `npm run dev` running, `node scripts/export-refs.mjs` saves clean start/end,
+lounge and station frames plus `public/media/og.jpg`. `STUDIO_URL` can override
+the default `http://127.0.0.1:5173`. The development-only `window.__studio.shot()`
+hook freezes motion and hides overlays for captures; it is absent in production.
+
+The tests cover validation, local dates, navigation, canvas drag, hotspot
+selection, intercepted WhatsApp handoff, no-JavaScript and reduced-motion modes,
+texture failures, WebGL restoration, and synthetic video/audio. A phone viewport
+in Chromium does not replace final testing on a physical iPhone/Safari.
