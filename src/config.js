@@ -3,11 +3,12 @@ export const SHOP = {
   name: 'Shakur Ink',
   city: 'Nairobi',
   whatsapp: '', // Optional studio-wide inbox for "Any artist"; never borrow an artist's number.
-  address: 'Nairobi · exact studio address coming soon',
+  address: { building: 'Commonwealth House', street: 'Moi Avenue', suite: '4th floor, Room 403' },
+  geo: { latitude: -1.2840726758751126, longitude: 36.82512036765532 },
   hours: 'Message the studio to confirm opening hours.',
   openingHours: [],
   instagram: '',
-  maps: '',
+  maps: 'https://maps.app.goo.gl/ArrUwUw9RJwJAqWaA',
   url: '', // Public https:// URL, used for canonical and social metadata.
 };
 
@@ -322,4 +323,13 @@ export const STORE = {
       alt: 'Studio shelves stocked with inks and Softcare hygiene wipes for tattoo workstation prep',
     },
   ],
+};
+
+// Private suite — the curtain beside Braxy draws closed around Shakur's and Braxy's stations.
+// Requests go straight to the chosen artist's WhatsApp. Confirm what each artist offers before publishing:
+// the copy only invites visitors to ask about privacy arrangements and promises nothing specific.
+export const PRIVATE = {
+  artists: ['shakur', 'braxy'],
+  hot: { lon: 262, lat: -2 },
+  needs: ['Intimate placement', 'Cover-up or scar work', 'Quiet hours', 'Low-profile visit', 'Bringing a companion'],
 };

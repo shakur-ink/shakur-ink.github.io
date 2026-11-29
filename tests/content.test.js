@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { bookingConfigured, bookingMessage, bookingNumber, esc, localDate, renderContent, storeMessage, storeNumber, validateBooking, validateStoreEnquiry, waLink } from '../src/content.js';
+import { bookingConfigured, bookingMessage, bookingNumber, esc, localDate, privateMessage, privateNumber, renderContent, storeMessage, storeNumber, validateBooking, validatePrivate, validateStoreEnquiry, waLink } from '../src/content.js';
 
 const valid = { name: ' Wanjiru ', artist: 'toon', idea: 'A cat & a moon #1', style: 'Illustrative / cartoon', size: 'Small (5–10 cm)', adult: 'on' };
 
@@ -118,4 +118,36 @@ test('studio store validates enquiries, formats itemized supply lists, and route
   assert.ok(rendered.hotspots.includes('data-store-hot'));
   assert.ok(rendered.storeCards.includes('https://wa.me/254113877883?text='));
   assert.equal((rendered.storeCards.match(/data-product="/g) || []).length, 6);
+});
+test('private-suite requests go only to Shakur or Braxy and never promise specific arrangements', () => {
+  assert.equal(privateNumber('shakur'), '254113877883');
+  assert.equal(privateNumber('braxy'), '254718841618');
+  assert.equal(privateNumber('kabro'), '');
+  const ok = { artist: 'braxy', name: ' Amina ', adult: 'on' };
+  assert.equal(validatePrivate({ ...ok, artist: 'toon' }).field, 'artist');
+  assert.equal(validatePrivate({ ...ok, name: ' ' }).field, 'name');
+  assert.equal(validatePrivate({ ...ok, date: '2026-11-27' }, '2026-11-28').field, 'date');
+  assert.equal(validatePrivate({ ...ok, adult: undefined }).field, 'adult');
+  assert.equal(validatePrivate(ok, '2026-11-28'), null);
+
+  const msg = privateMessage({ ...ok, notes: ' Ribs, small piece ' }, ['Quiet hours', 'Not a listed need', 'Intimate placement']);
+  assert.match(msg, /^Hi Braxy! I'd like to ask about a private session at Shakur Ink\./);
+  assert.ok(msg.includes('Name: Amina'));
+  assert.ok(msg.includes('Privacy needs: Quiet hours, Intimate placement'));
+  assert.ok(!msg.includes('Not a listed need'));
+  assert.ok(msg.includes('Notes: Ribs, small piece'));
+  assert.ok(!privateMessage(ok).includes('Privacy needs:'));
+  assert.ok(!msg.includes('undefined'));
+
+  const { privateStop, privateArtists, rail, chips, hotspots, storeStop } = renderContent();
+  assert.ok(privateStop.includes('id="private-stop" data-shot="private"'));
+  assert.ok(privateStop.includes('Ask your artist about privacy arrangements'));
+  assert.ok(privateStop.includes('href="https://wa.me/254113877883?text='));
+  assert.ok(privateStop.includes('href="https://wa.me/254718841618?text='));
+  assert.deepEqual([...privateArtists.matchAll(/value="(\w+)"/g)].map((m) => m[1]), ['shakur', 'braxy']);
+  assert.ok(rail.indexOf('#private-stop') < rail.indexOf('#store-stop'));
+  assert.ok(rail.includes('<span>06</span><em>Supplies</em>'));
+  assert.ok(storeStop.includes('aria-hidden="true">06</div>'));
+  assert.ok(chips.includes('>Private suite<'));
+  assert.ok(hotspots.includes('data-private-hot'));
 });

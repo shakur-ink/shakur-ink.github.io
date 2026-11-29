@@ -25,8 +25,12 @@ Edit `src/config.js`:
 - Each `ARTISTS` entry has its own WhatsApp/phone number (international digits only)
   and Instagram handle. Bookings go to the artist selected at submission time.
   Leave `SHOP.whatsapp` empty unless there is a separate studio inbox for “Any artist.”
-- Confirm the address, maps URL, opening hours and public site URL.
-  The public URL makes canonical and social-image URLs absolute.
+- The **Visit** section (`#location`) shows Commonwealth House, Moi Avenue,
+  Nairobi, 4th floor, Room 403. `SHOP.address`, `SHOP.geo` and `SHOP.maps` supply
+  the address, lazy-loaded map, directions, footer and local-business metadata.
+  The address and links work without JavaScript or the map embed.
+- Confirm opening hours and the public site URL. The public URL makes
+  canonical and social-image URLs absolute.
 - Confirm all artist specialities, bios and station positions with the studio.
   The current artist copy is draft content, not a verified portfolio.
 - “See the work” displays the first six posts from each artist's public
@@ -44,6 +48,20 @@ Edit `src/config.js`:
   `public/media/store/`. Add new categories or product entries to `STORE` and
   rebuild; all supply-list and single-item WhatsApp enquiries route straight to
   Shakur (`STORE.ownerId`).
+- **Private suite (`PRIVATE` in `src/config.js`):** chapter 05 (`#private-stop`)
+  between Braxy and Supplies. Scrolling into it draws a black pleated curtain
+  along a ceiling track around Shakur's and Braxy's stations, then reopens it
+  when you scroll on; **Peek inside** pulls it back on request. The track
+  follows the two visible rod segments in the panorama (lon 196–214 and
+  291–311) and is continued across the blurred span over Shakur's station by a
+  tangent-matched curve; the fitted polynomials live in `CURTAIN` in
+  `src/main.js`. The curtain, rod, glider hooks and the two ring lights glowing
+  through the fabric are drawn in the panorama shader, so there is no extra
+  download and both Day and Night modes keep working. **Request a private
+  session** opens a sheet that goes straight to the chosen artist's WhatsApp
+  (`PRIVATE.artists`), with optional privacy needs (`PRIVATE.needs`). The copy
+  only invites visitors to ask about privacy arrangements; confirm what each
+  artist actually offers before publishing.
 - Review the FAQ, age requirement and session copy with the studio. No price,
   deposit amount, hygiene certification or free touch-up promise is invented.
 
@@ -108,7 +126,10 @@ UI and blinds finish together. Both masters are
 full-resolution photographic retouches of the original studio (real fabric
 blinds, switched-off ring lights and pendants, real window view); the lounge
 blind stays closed in both modes. The evening mood is applied in the shader from
-the alpha pool map, so dark mode keeps the photo's native sharpness.
+the alpha pool map, so dark mode keeps the photo's native sharpness. In Daylight,
+the hero headline and desktop navigation sit directly over the chandelier photo.
+A soft limestone gradient scrolls away with the hero; the stations and final
+booking CTA keep their frosted cards without washing out the panorama.
 
 WebGL or texture failure leaves a static studio background with working content
 and booking. Context restoration recovers the interactive view.
@@ -121,6 +142,6 @@ the default `http://127.0.0.1:5173`. The development-only `window.__studio.shot(
 hook freezes motion and hides overlays for captures; it is absent in production.
 
 The tests cover validation, local dates, navigation, canvas drag, hotspot
-selection, intercepted WhatsApp handoff, no-JavaScript and reduced-motion modes,
+selection, the private-suite curtain and request sheet, intercepted WhatsApp handoff, no-JavaScript and reduced-motion modes,
 texture failures, WebGL restoration, and synthetic video/audio. A phone viewport
 in Chromium does not replace final testing on a physical iPhone/Safari.

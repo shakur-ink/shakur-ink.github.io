@@ -1,4 +1,4 @@
-import { ARTISTS, FAQ, SHOP, STORE } from './config.js';
+import { ARTISTS, FAQ, PRIVATE, SHOP, STORE } from './config.js';
 
 export const esc = (value) => String(value).replace(/[&<>"']/g, (c) => ({
   '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;',
@@ -7,6 +7,8 @@ export const esc = (value) => String(value).replace(/[&<>"']/g, (c) => ({
 export const bookingConfigured = (number = SHOP.whatsapp) => /^[1-9]\d{7,14}$/.test(number) && number !== '254700000000';
 export const bookingNumber = (id) => id === 'any' ? SHOP.whatsapp : ARTISTS.find((a) => a.id === id)?.whatsapp || '';
 export const storeNumber = () => bookingNumber(STORE.ownerId);
+export const privateArtists = () => PRIVATE.artists.map((id) => ARTISTS.find((a) => a.id === id)).filter(Boolean);
+export const privateNumber = (id) => privateArtists().some((a) => a.id === id) ? bookingNumber(id) : '';
 const profileURL = (a) => `https://www.instagram.com/${encodeURIComponent(a.instagram)}/`;
 export const waLink = (text = '', number = SHOP.whatsapp) => bookingConfigured(number)
   ? `https://wa.me/${number}${text ? `?text=${encodeURIComponent(text)}` : ''}`
@@ -16,14 +18,17 @@ export function localDate(date = new Date()) {
   return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
 }
 
+const invalidDate = (date, today) => Boolean(date) && (!/^\d{4}-\d{2}-\d{2}$/.test(date)
+  || !Number.isFinite(new Date(`${date}T12:00`).getTime())
+  || localDate(new Date(`${date}T12:00`)) !== date || date < today);
+const displayDate = (date) => new Date(`${date}T12:00`).toLocaleDateString('en-KE', {
+  weekday: 'short', day: 'numeric', month: 'short', year: 'numeric',
+});
+
 export function validateBooking(data, today = localDate()) {
   if (!data.name?.trim()) return { field: 'name', message: 'Please enter your name.' };
   if (!data.idea?.trim()) return { field: 'idea', message: 'Please describe your tattoo idea.' };
-  if (data.date && (!/^\d{4}-\d{2}-\d{2}$/.test(data.date)
-    || !Number.isFinite(new Date(`${data.date}T12:00`).getTime())
-    || localDate(new Date(`${data.date}T12:00`)) !== data.date || data.date < today)) {
-    return { field: 'date', message: 'Choose today or a future date.' };
-  }
+  if (invalidDate(data.date, today)) return { field: 'date', message: 'Choose today or a future date.' };
   if (!data.adult) return { field: 'adult', message: 'You must be 18 or older to book.' };
   return null;
 }
@@ -35,9 +40,7 @@ export function bookingMessage(data) {
     `Name: ${data.name.trim()}`, `Artist: ${artist?.name || 'Any artist'}`,
     `Style: ${data.style}`, `Size: ${data.size}`,
     data.placement?.trim() ? `Placement: ${data.placement.trim()}` : null,
-    data.date ? `Preferred date: ${new Date(`${data.date}T12:00`).toLocaleDateString('en-KE', {
-      weekday: 'short', day: 'numeric', month: 'short', year: 'numeric',
-    })}` : null,
+    data.date ? `Preferred date: ${displayDate(data.date)}` : null,
     data.first ? 'First tattoo: yes' : null, '',
     `Idea: ${data.idea.trim()}`, '', "(I'll attach reference photos here.)",
   ].filter((line) => line !== null).join('\n');
@@ -69,6 +72,28 @@ export function storeMessage(data, items = []) {
   ].filter((line) => line !== null).join('\n');
 }
 
+export function validatePrivate(data, today = localDate()) {
+  if (!privateArtists().some((a) => a.id === data.artist)) return { field: 'artist', message: 'Choose Shakur or Braxy to receive your request.' };
+  if (!data.name?.trim()) return { field: 'name', message: 'Please enter your name.' };
+  if (invalidDate(data.date, today)) return { field: 'date', message: 'Choose today or a future date.' };
+  if (!data.adult) return { field: 'adult', message: 'You must be 18 or older to book.' };
+  return null;
+}
+
+// `needs` is the list of ticked privacy needs (FormData.getAll('needs')).
+export function privateMessage(data, needs = []) {
+  const artist = ARTISTS.find((a) => a.id === data.artist);
+  const picked = needs.filter((need) => PRIVATE.needs.includes(need));
+  return [
+    `Hi ${artist?.name || SHOP.name}! I'd like to ask about a private session at ${SHOP.name}.`, '',
+    `Name: ${data.name.trim()}`,
+    data.date ? `Preferred date: ${displayDate(data.date)}` : null,
+    picked.length ? `Privacy needs: ${picked.join(', ')}` : null,
+    data.notes?.trim() ? `Notes: ${data.notes.trim()}` : null, '',
+    'Could you tell me what privacy arrangements are possible?',
+  ].filter((line) => line !== null).join('\n');
+}
+
 const bookHref = (a) => esc(waLink(`Hi ${a.name}! I'd like to discuss a tattoo.`, bookingNumber(a.id)));
 const storeOwnerName = () => ARTISTS.find((a) => a.id === STORE.ownerId)?.name || SHOP.name;
 const productAskHref = (p, variant = p.variants[0]) => esc(waLink(
@@ -91,6 +116,8 @@ const workPeek = (a) => {
     ${shown.map((work) => `<img src="${esc(work.src)}" alt="" loading="lazy" decoding="async">`).join('')}
     <span class="work-peek__more"><b>${more > 0 ? `+${more}` : 'See'}</b>${more > 0 ? 'See all' : 'the work'}</span></a>`;
 };
+const privateNames = (join = ' or ') => privateArtists().map((a) => esc(a.name)).join(join);
+const privateHref = (a) => esc(waLink(`Hi ${a.name}! I'd like to ask about a private session.`, privateNumber(a.id)));
 const callLink = (a) => bookingConfigured(a.whatsapp)
   ? `<a href="tel:+${esc(a.whatsapp)}">Call +${esc(a.whatsapp.replace(/^254(\d{3})(\d{3})(\d{3})$/, '254 $1 $2 $3'))}</a>` : '';
 
@@ -98,10 +125,15 @@ export function renderContent() {
   const words = ['Fine line', 'Realism', 'Blackwork', 'Cover-ups', 'Custom flash', 'Portraits', 'Lettering', 'Nairobi'];
   const row = words.map((w) => `<span>${w}</span><i>✦</i>`).join('');
   const absolute = (path) => SHOP.url ? new URL(path, SHOP.url).href : path;
+  const { building, street, suite } = SHOP.address;
+  const pin = encodeURIComponent(`${SHOP.geo.latitude},${SHOP.geo.longitude}`);
+  const streetAddress = `${building}, ${street}, ${suite}`;
   const schema = {
     '@context': 'https://schema.org', '@type': 'TattooParlor', name: SHOP.name,
     description: 'A tattoo studio in Nairobi. Meet four artists and enquire about a custom piece.',
     image: absolute('/media/og.jpg'), areaServed: SHOP.city,
+    address: { '@type': 'PostalAddress', streetAddress, addressLocality: SHOP.city, addressCountry: 'KE' },
+    geo: { '@type': 'GeoCoordinates', ...SHOP.geo }, hasMap: SHOP.maps,
     ...(SHOP.url ? { url: SHOP.url } : {}),
     ...(bookingConfigured() ? { telephone: `+${SHOP.whatsapp}` } : {}),
     ...(SHOP.openingHours.length ? { openingHours: SHOP.openingHours } : {}),
@@ -130,14 +162,31 @@ export function renderContent() {
         </div>
       </article>
     </section>`).join(''),
-    rail: `${ARTISTS.map((a) => `<li><a href="#station-${a.id}" data-rail="${a.id}"><span>${a.station}</span><em>${esc(a.name)}</em></a></li>`).join('')}<li><a href="#store-stop" data-rail-store><span>05</span><em>Supplies</em></a></li>`,
-    hotspots: `${ARTISTS.map((a) => `<button type="button" class="hotspot" data-hot="${a.id}" tabindex="-1" aria-hidden="true" aria-label="Book with ${esc(a.name)}, station ${a.station}"><i></i><span><b>${esc(a.name)}</b><small>${esc(a.style)}</small></span></button>`).join('')}<button type="button" class="hotspot hotspot--store" data-store-hot tabindex="-1" aria-hidden="true" aria-label="Browse Studio Supplies cabinet"><i></i><span><b>Supplies</b><small>Inks · Needles · Piercing</small></span></button>`,
+    rail: `${ARTISTS.map((a) => `<li><a href="#station-${a.id}" data-rail="${a.id}"><span>${a.station}</span><em>${esc(a.name)}</em></a></li>`).join('')}<li><a href="#private-stop" data-rail-private><span>05</span><em>Private</em></a></li><li><a href="#store-stop" data-rail-store><span>06</span><em>Supplies</em></a></li>`,
+    hotspots: `${ARTISTS.map((a) => `<button type="button" class="hotspot" data-hot="${a.id}" tabindex="-1" aria-hidden="true" aria-label="Book with ${esc(a.name)}, station ${a.station}"><i></i><span><b>${esc(a.name)}</b><small>${esc(a.style)}</small></span></button>`).join('')}<button type="button" class="hotspot hotspot--private" data-private-hot tabindex="-1" aria-hidden="true" aria-label="Request a private session with ${privateNames()}"><i></i><span><b>Private suite</b><small>Request · ${privateNames(' &amp; ')}</small></span></button><button type="button" class="hotspot hotspot--store" data-store-hot tabindex="-1" aria-hidden="true" aria-label="Browse Studio Supplies cabinet"><i></i><span><b>Supplies</b><small>Inks · Needles · Piercing</small></span></button>`,
     chips: [{ name: 'Chandelier', lon: 166, lat: 40 }, { name: 'Lounge', lon: 100, lat: -4 },
-      ...ARTISTS.map((a) => ({ name: a.name, ...a.hot })), { name: 'Supplies', ...STORE.hot }].map((c) =>
+      ...ARTISTS.map((a) => ({ name: a.name, ...a.hot })), { name: 'Private suite', ...PRIVATE.hot }, { name: 'Supplies', ...STORE.hot }].map((c) =>
       `<button type="button" class="look-chip" data-look data-lon="${c.lon}" data-lat="${c.lat}">${esc(c.name)}</button>`).join(''),
+    privateStop: `<section class="chapter chapter--private" id="private-stop" data-shot="private" aria-labelledby="name-private">
+      <article class="panel panel--station panel--private">
+        <div class="station__num" aria-hidden="true">05</div>
+        <p class="kicker">Private suite · ${privateNames(' &amp; ')}</p>
+        <h2 class="station__name" id="name-private">Behind the curtain</h2>
+        <ul class="tags"><li>By request</li><li>One-to-one</li><li>Curtain drawn</li></ul>
+        <p class="station__bio">Some pieces deserve a quieter room. ${privateNames(' and ')} can draw the curtain around their stations for intimate placements, cover-ups and sessions you’d rather keep low-key. Ask your artist about privacy arrangements when you enquire.</p>
+        <p class="station__contacts">${privateArtists().map((a) => `<a href="${privateHref(a)}" target="_blank" rel="noopener noreferrer">Ask ${esc(a.name)} privately ↗</a>`).join('')}</p>
+        <div class="panel__cta">
+          <a class="btn btn--gold" href="${privateHref(privateArtists()[0])}" data-private-open>Request a private session</a>
+          <button type="button" class="btn btn--ghost curtain-peek" data-curtain-peek aria-pressed="false" hidden>Peek inside</button>
+        </div>
+      </article>
+    </section>`,
+    privateArtists: privateArtists().map((a, i) => `<label class="pill"><input type="radio" name="artist" value="${a.id}" ${i === 0 ? 'checked' : ''}><span><b>${esc(a.name)}</b><small>Station ${a.station} · ${esc(a.style)}</small></span></label>`).join(''),
+    privateNeeds: PRIVATE.needs.map((need) => `<label class="need-chip"><input type="checkbox" name="needs" value="${esc(need)}"><span>${esc(need)}</span></label>`).join(''),
+    privateWa: esc(waLink(`Hi ${privateArtists()[0]?.name || SHOP.name}! I'd like to ask about a private session.`, privateNumber(privateArtists()[0]?.id))),
     storeStop: `<section class="chapter chapter--store" id="store-stop" data-shot="store" aria-labelledby="name-store">
       <article class="panel panel--station panel--store">
-        <div class="station__num" aria-hidden="true">05</div>
+        <div class="station__num" aria-hidden="true">06</div>
         <p class="kicker">The supply cabinet · Direct from ${esc(storeOwnerName())}</p>
         <h2 class="station__name" id="name-store">Supplies</h2>
         <ul class="tags"><li>Pro inks</li><li>Cartridges</li><li>Disposable tips</li><li>Piercing</li></ul>
@@ -194,11 +243,19 @@ export function renderContent() {
       ${workGallery(a)}
     </article>`).join(''),
     faq: FAQ.map(([q, a]) => `<details><summary>${esc(q)}</summary><p>${esc(a)}</p></details>`).join(''),
+    location: `<div class="location__info">
+        <p class="kicker">Visit the studio</p>
+        <h2 id="locationTitle">${esc(building)}</h2>
+        <address>${esc(street)}, ${esc(SHOP.city)}<br><strong>${esc(suite)}</strong></address>
+        <a class="btn btn--gold" href="https://www.google.com/maps/dir/?api=1&amp;destination=${pin}" target="_blank" rel="noopener noreferrer">Get directions ↗</a>
+      </div>
+      <iframe class="location__map" title="Studio location at ${esc(building)}, ${esc(street)}, ${esc(SHOP.city)}" loading="lazy"
+        src="https://www.google.com/maps?q=${pin}&amp;z=17&amp;output=embed"></iframe>`,
     footer: `<div class="footer__brand">${esc(SHOP.name)}</div>
       <div class="footer__grid">
-        <div><h3>Studio</h3><p>${esc(SHOP.address)}${SHOP.maps ? `<br><a href="${esc(SHOP.maps)}" target="_blank" rel="noopener noreferrer">Get directions ↗</a>` : ''}</p></div>
+        <div><h3>Studio</h3><p>${esc(building)}<br>${esc(street)}, ${esc(SHOP.city)}<br>${esc(suite)}<br><a href="${esc(SHOP.maps)}" target="_blank" rel="noopener noreferrer">Open in Google Maps ↗</a></p></div>
         <div><h3>Hours</h3><p>${esc(SHOP.hours).replace(/\n/g, '<br>')}</p></div>
-        <div id="contact"><h3>Message an artist</h3><p>${ARTISTS.map((a) => `<a href="${bookHref(a)}" data-book="${a.id}">${esc(a.name)} · WhatsApp</a>`).join('<br>')}<br><a href="#store">Studio supplies · Ask ${esc(storeOwnerName())}</a>${bookingConfigured() ? `<br><a href="${esc(waLink())}" target="_blank" rel="noopener noreferrer">Studio WhatsApp ↗</a>` : ''}${SHOP.instagram ? `<br><a href="${esc(SHOP.instagram)}" target="_blank" rel="noopener noreferrer">Studio Instagram ↗</a>` : ''}</p></div>
+        <div id="contact"><h3>Message an artist</h3><p>${ARTISTS.map((a) => `<a href="${bookHref(a)}" data-book="${a.id}">${esc(a.name)} · WhatsApp</a>`).join('<br>')}<br><a href="#private-stop">Private sessions · ${privateNames(' &amp; ')}</a><br><a href="#store">Studio supplies · Ask ${esc(storeOwnerName())}</a>${bookingConfigured() ? `<br><a href="${esc(waLink())}" target="_blank" rel="noopener noreferrer">Studio WhatsApp ↗</a>` : ''}${SHOP.instagram ? `<br><a href="${esc(SHOP.instagram)}" target="_blank" rel="noopener noreferrer">Studio Instagram ↗</a>` : ''}</p></div>
         <div><h3>Before you book</h3><p>18+ only. Valid ID required. An enquiry is not a confirmed appointment.</p></div>
       </div><p class="footer__small">© ${new Date().getFullYear()} ${esc(SHOP.name)}, ${esc(SHOP.city)}.</p>`,
     artistPick: [...ARTISTS.map((a) => ({ id: a.id, label: a.name, sub: a.style })),

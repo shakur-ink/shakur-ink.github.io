@@ -16,7 +16,7 @@
     <link rel="preload" as="fetch" href="/media/studio-360-2k.jpg" crossorigin />
     <link rel="stylesheet" href="/src/style.css" />
     <noscript><style>
-      #studio, #film, .loader, .hotspots, .rail, .station-hud, .explore-cue, .scroll-cue, #filmChapter, .look-chips, #soundToggle, .theme-toggle, .store-bar, .store-filters, .product-card__add, [data-open-store-bag] { display: none !important; }
+      #studio, #film, .loader, .hotspots, .rail, .station-hud, .explore-cue, .scroll-cue, #filmChapter, .look-chips, #soundToggle, .theme-toggle, .store-bar, .store-filters, .product-card__add, [data-open-store-bag], [data-curtain-peek] { display: none !important; }
       .chapter { min-height: auto !important; padding: 60px 0; }
       .hero, .panel { position: relative !important; top: auto !important; bottom: auto !important; opacity: 1 !important; transform: none !important; }
       .chapter--hero { padding-top: 80px; }
@@ -55,6 +55,7 @@
         <a href="#explore">Explore</a>
         <a href="#process">Process</a>
         <a href="#faq">FAQ</a>
+        <a href="#location">Visit</a>
       </nav>
       <div class="nav__actions">
         <button class="theme-toggle" id="themeToggle" type="button" aria-pressed="false" aria-label="Switch to daylight mode" title="Toggle studio blinds and lights" hidden>
@@ -76,12 +77,14 @@
       <div id="journey">
         <section class="chapter chapter--hero" data-shot="hero">
           <div class="hero">
-            <p class="kicker">Tattoo studio · Nairobi</p>
-            <h1 class="hero__title"><span>Ink that</span><span>outlives</span><span class="gold">the moment.</span></h1>
-            <p class="hero__sub">Four artists. Four stations. One floor under the chandelier. Scroll to walk the studio and pick who puts your story on skin.</p>
-            <div class="hero__cta">
-              <a class="btn btn--gold" href="{{wa}}" data-book>Book a session</a>
-              <a class="btn btn--ghost" href="#artists">Meet the artists</a>
+            <div class="hero__copy">
+              <p class="kicker">Tattoo studio · Nairobi</p>
+              <h1 class="hero__title"><span>Ink that</span><span>outlives</span><span class="gold">the moment.</span></h1>
+              <p class="hero__sub">Four artists. Four stations. One floor under the chandelier. Scroll to walk the studio and pick who puts your story on skin.</p>
+              <div class="hero__cta">
+                <a class="btn btn--gold" href="{{wa}}" data-book>Book a session</a>
+                <a class="btn btn--ghost" href="#artists">Meet the artists</a>
+              </div>
             </div>
           </div>
           <div class="scroll-cue" aria-hidden="true"><span></span>Scroll to walk in</div>
@@ -103,6 +106,7 @@
         </section>
 
         <div id="artists"><!--@stations--></div>
+        <!--@privateStop-->
         <!--@storeStop-->
 
         <section class="chapter chapter--explore" id="explore" data-shot="explore">
@@ -170,10 +174,14 @@
         <div class="faq__items"><!--@faq--></div>
       </section>
 
+      <section class="location" id="location" aria-labelledby="locationTitle"><!--@location--></section>
+
       <section class="cta" id="book">
-        <p class="kicker">Ready when you are</p>
-        <h2>Your skin.<br /><span class="gold">Our floor.</span></h2>
-        <a class="btn btn--gold btn--xl" href="{{wa}}" data-book>Book on WhatsApp</a>
+        <div class="cta__card">
+          <p class="kicker">Ready when you are</p>
+          <h2>Your skin.<br /><span class="gold">Our floor.</span></h2>
+          <a class="btn btn--gold btn--xl" href="{{wa}}" data-book>Book on WhatsApp</a>
+        </div>
       </section>
     </main>
 
@@ -304,6 +312,45 @@
         <p>Send the pre-filled supply list in WhatsApp to reach Shakur directly. Stock and pricing are confirmed once Shakur replies.</p>
         <a class="btn btn--gold" id="storeWaLink" href="{{storeWa}}" target="_blank" rel="noopener noreferrer">Open WhatsApp again ↗</a>
         <button class="btn btn--ghost" type="button" data-store-close>Done</button>
+      </div>
+    </dialog>
+
+    <dialog class="booking private-dialog" id="privateDialog" aria-labelledby="privateDialogTitle" data-lenis-prevent>
+      <form class="booking__form" id="privateForm" novalidate>
+        <div class="booking__head">
+          <div>
+            <p class="kicker">Behind the curtain</p>
+            <h2 id="privateDialogTitle">Request a private session</h2>
+          </div>
+          <button type="button" class="booking__close" data-private-close aria-label="Close private session request">×</button>
+        </div>
+
+        <fieldset class="artist-pick private-pick" id="privatePick">
+          <legend>Who should receive your request?</legend>
+          <!--@privateArtists-->
+        </fieldset>
+
+        <div class="grid2">
+          <label>Your name<input name="name" required autocomplete="name" placeholder="Wanjiru" /></label>
+          <label>Preferred date<input name="date" type="date" /></label>
+        </div>
+        <fieldset class="private-needs">
+          <legend>What would make it comfortable? <span>(optional)</span></legend>
+          <div class="private-needs__chips"><!--@privateNeeds--></div>
+        </fieldset>
+        <label>Anything your artist should know? (optional)<textarea name="notes" rows="3" placeholder="Placement, size, timing — share only what you’re comfortable with."></textarea></label>
+        <label class="check"><input type="checkbox" name="adult" required /> I'm 18 or older</label>
+        <p class="booking__recipient is-ready" id="privateRecipient" aria-live="polite"></p>
+        <p class="booking__error" id="privateError" role="alert"></p>
+        <button class="btn btn--gold btn--block" type="submit">Continue privately on WhatsApp</button>
+        <p class="booking__note">This site doesn’t store your details. Your artist confirms privacy arrangements, availability and pricing on WhatsApp.</p>
+      </form>
+      <div class="booking__done" id="privateDone" hidden>
+        <p class="kicker">Private request ready</p>
+        <h2 id="privateDoneTitle" tabindex="-1">One more step.</h2>
+        <p>Send the pre-filled message in WhatsApp. It goes straight to your chosen artist, who will confirm what’s possible.</p>
+        <a class="btn btn--gold" id="privateWaLink" href="{{privateWa}}" target="_blank" rel="noopener noreferrer">Open WhatsApp again ↗</a>
+        <button class="btn btn--ghost" type="button" data-private-close>Done</button>
       </div>
     </dialog>
 

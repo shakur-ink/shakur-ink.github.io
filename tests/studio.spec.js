@@ -7,10 +7,10 @@ async function ready(page, url = '/') {
   await page.waitForFunction(() => window.__studio);
 }
 async function fillBooking(page) {
-  await page.locator('[name="name"]').fill('Wanjiru Test');
-  await page.locator('[name="idea"]').fill('A cat & a moon #1');
-  await page.locator('[name="placement"]').fill('Forearm');
-  await page.locator('[name="adult"]').check();
+  await page.locator('#booking [name="name"]').fill('Wanjiru Test');
+  await page.locator('#booking [name="idea"]').fill('A cat & a moon #1');
+  await page.locator('#booking [name="placement"]').fill('Forearm');
+  await page.locator('#booking [name="adult"]').check();
 }
 test('tour renders without console errors, upgrades texture, and starts without a missing-film gap', async ({ page }, testInfo) => {
   const errors = [];
@@ -54,7 +54,7 @@ test('explore chips, unobstructed canvas drag, and hotspot artist selection work
   const beforeBooking = await page.evaluate(() => scrollY);
   await page.locator('[data-hot="shakur"]').click();
   await expect(page.locator('#booking')).toBeVisible();
-  await expect(page.locator('[name="artist"][value="shakur"]')).toBeChecked();
+  await expect(page.locator('#booking [name="artist"][value="shakur"]')).toBeChecked();
   await page.getByRole('button', { name: 'Close', exact: true }).click();
   await expect(page.locator('#booking')).not.toBeVisible();
   await expect.poll(() => page.evaluate(() => scrollY)).toBe(beforeBooking);
@@ -82,23 +82,23 @@ test('general booking validates fields and requires an explicit recipient withou
   await ready(page);
   await page.locator('.nav__book').click();
   await page.getByRole('button', { name: 'Continue on WhatsApp' }).click();
-  await expect(page.locator('[name="name"]')).toBeFocused();
-  await page.locator('[name="name"]').fill('Test');
+  await expect(page.locator('#booking [name="name"]')).toBeFocused();
+  await page.locator('#booking [name="name"]').fill('Test');
   await page.getByRole('button', { name: 'Continue on WhatsApp' }).click();
-  await expect(page.locator('[name="idea"]')).toBeFocused();
+  await expect(page.locator('#booking [name="idea"]')).toBeFocused();
   await fillBooking(page);
-  await page.locator('[name="date"]').fill('2000-01-01');
+  await page.locator('#booking [name="date"]').fill('2000-01-01');
   await page.getByRole('button', { name: 'Continue on WhatsApp' }).click();
-  await expect(page.locator('[name="date"]')).toBeFocused();
+  await expect(page.locator('#booking [name="date"]')).toBeFocused();
   const today = await page.evaluate(() => {
     const d = new Date();
     return [d.getFullYear(), String(d.getMonth() + 1).padStart(2, '0'), String(d.getDate()).padStart(2, '0')].join('-');
   });
-  await expect(page.locator('[name="date"]')).toHaveAttribute('min', today);
-  await page.locator('[name="date"]').fill(today);
+  await expect(page.locator('#booking [name="date"]')).toHaveAttribute('min', today);
+  await page.locator('#booking [name="date"]').fill(today);
   await page.getByRole('button', { name: 'Continue on WhatsApp' }).click();
   await expect(page.locator('#bookingError')).toContainText('Choose an artist');
-  await expect(page.locator('[name="artist"]:checked')).toHaveCount(0);
+  await expect(page.locator('#booking [name="artist"]:checked')).toHaveCount(0);
   await page.keyboard.press('Escape');
   await expect(page.locator('#booking')).not.toBeVisible();
   await expect(page.locator('.nav__book')).toBeFocused();
@@ -111,8 +111,8 @@ test('changing artist sends the enquiry and recovery link to the newly selected 
   });
   await ready(page, '/#station-toon');
   await page.locator('#station-toon').getByRole('link', { name: 'Book with Toon' }).click();
-  await expect(page.locator('[name="artist"][value="toon"]')).toBeChecked();
-  await page.locator('label.pill').filter({ hasText: 'Braxy' }).click();
+  await expect(page.locator('#booking [name="artist"][value="toon"]')).toBeChecked();
+  await page.locator('#booking label.pill').filter({ hasText: 'Braxy' }).click();
   await fillBooking(page);
   await page.getByRole('button', { name: 'Continue on WhatsApp' }).click();
   await expect(page.locator('#bookingDone')).toBeVisible();
@@ -165,7 +165,7 @@ test('portfolio lightbox previews artwork, steps between pieces, and hands off t
   await lb.getByRole('button', { name: 'Book with Shakur' }).click();
   await expect(lb).not.toBeVisible();
   await expect(page.locator('#booking')).toBeVisible();
-  await expect(page.locator('[name="artist"][value="shakur"]')).toBeChecked();
+  await expect(page.locator('#booking [name="artist"][value="shakur"]')).toBeChecked();
   await expect(page.locator('#bookingRecipient')).toContainText('Shakur');
 });
 
@@ -207,6 +207,61 @@ test('studio supply cabinet, category filters, and multi-item supply bag route s
   await expect(dlg).not.toBeVisible();
 });
 
+test('private suite draws the curtain on scroll, peeks, and routes a private request to the chosen artist', async ({ page, context }) => {
+  const destinations = [];
+  await context.route('https://wa.me/**', (route) => {
+    destinations.push(route.request().url());
+    return route.fulfill({ body: 'Intercepted locally. Nothing was sent.', contentType: 'text/plain' });
+  });
+  await ready(page, '/#station-braxy');
+  await expect.poll(() => page.evaluate(() => window.__studio.state.curtain)).toBe(0);
+  await page.locator('#station-braxy').evaluate((el) => {
+    const next = document.getElementById('private-stop');
+    window.scrollTo({ top: next.getBoundingClientRect().top + scrollY + innerHeight * 0.05, behavior: 'instant' });
+  });
+  await expect.poll(() => page.evaluate(() => window.__studio.state.mode)).toBe('private');
+  await expect.poll(() => page.evaluate(() => window.__studio.state.curtain)).toBeGreaterThan(0.99);
+  await expect(page.locator('[data-rail-private]')).toHaveAttribute('aria-current', 'step');
+  const peek = page.locator('#private-stop [data-curtain-peek]');
+  await peek.click();
+  await expect(peek).toHaveAttribute('aria-pressed', 'true');
+  await expect.poll(() => page.evaluate(() => window.__studio.state.curtain)).toBeLessThan(0.01);
+  await peek.click();
+  await expect.poll(() => page.evaluate(() => window.__studio.state.curtain)).toBeGreaterThan(0.99);
+
+  await page.locator('#private-stop').getByRole('link', { name: 'Request a private session' }).click();
+  const dlg = page.locator('#privateDialog');
+  await expect(dlg).toBeVisible();
+  await expect(dlg.locator('[name="artist"][value="shakur"]')).toBeChecked();
+  await dlg.locator('label.pill').filter({ hasText: 'Braxy' }).click();
+  await expect(dlg.locator('#privateRecipient')).toContainText('Braxy');
+  await dlg.getByRole('button', { name: 'Continue privately on WhatsApp' }).click();
+  await expect(dlg.locator('#privateError')).toHaveText('Please enter your name.');
+  await dlg.locator('[name="name"]').fill('Amina Test');
+  await dlg.locator('label.need-chip').filter({ hasText: 'Quiet hours' }).click();
+  await dlg.locator('[name="notes"]').fill('Ribs & hip, small piece');
+  await dlg.locator('[name="adult"]').check();
+  await dlg.getByRole('button', { name: 'Continue privately on WhatsApp' }).click();
+  await expect(page.locator('#privateDone')).toBeVisible();
+  const url = new URL(await page.locator('#privateWaLink').getAttribute('href'));
+  expect(url.pathname).toBe('/254718841618');
+  const text = url.searchParams.get('text');
+  expect(text).toContain("Hi Braxy! I'd like to ask about a private session");
+  expect(text).toContain('Privacy needs: Quiet hours');
+  expect(text).toContain('Notes: Ribs & hip, small piece');
+  await expect.poll(() => destinations.length).toBe(1);
+  expect(destinations[0]).toBe(url.href);
+  await dlg.getByRole('button', { name: 'Done', exact: true }).click();
+  await expect(dlg).not.toBeVisible();
+
+  await page.locator('#private-stop').evaluate(() => {
+    const next = document.getElementById('store-stop');
+    window.scrollTo({ top: next.getBoundingClientRect().top + scrollY + innerHeight * 0.05, behavior: 'instant' });
+  });
+  await expect.poll(() => page.evaluate(() => window.__studio.state.mode)).toBe('store');
+  await expect.poll(() => page.evaluate(() => window.__studio.state.curtain)).toBeLessThan(0.01);
+});
+
 test('day and night toggle animates blinds and studio lighting, switches UI theme, and persists', async ({ page }) => {
   const errors = [];
   page.on('pageerror', (e) => errors.push(e.message));
@@ -234,6 +289,31 @@ test('day and night toggle animates blinds and studio lighting, switches UI them
   expect(errors).toEqual([]);
 });
 
+test('daylight hero opens over the photo without changing the station treatment', async ({ page, isMobile }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await ready(page);
+  const hero = page.locator('.hero');
+  const logo = page.locator('.nav__logo');
+  const links = page.locator('.nav__links');
+  const gradientOpacity = () => hero.evaluate(el => getComputedStyle(el, '::before').opacity);
+  const transparent = 'rgba(0, 0, 0, 0)';
+  await expect.poll(gradientOpacity).toBe('0');
+  await page.locator('#themeToggle').click();
+  await expect.poll(gradientOpacity).toBe('1');
+  await expect(hero.locator('.hero__copy')).toHaveCSS('background-color', transparent);
+  await expect(logo).toHaveCSS('background-color', transparent);
+  if (!isMobile) await expect(links).toHaveCSS('background-color', transparent);
+
+  await hero.getByRole('link', { name: 'Meet the artists' }).click();
+  await expect(page.locator('body')).toHaveAttribute('data-mode', 'station');
+  await expect(hero).not.toBeInViewport();
+  await expect(page.locator('#station-kabro .panel')).not.toHaveCSS('background-color', transparent);
+  if (!isMobile) await expect(links).not.toHaveCSS('background-color', transparent);
+  await logo.click();
+  await expect(page.locator('body')).toHaveAttribute('data-mode', 'hero');
+  await expect(logo).toHaveCSS('background-color', transparent);
+});
+
 test.describe('phone controls', () => {
   test.skip(({ isMobile }) => !isMobile, 'Requires a touch viewport');
   for (const [width, height] of [[320, 568], [375, 667], [430, 932], [844, 390]]) {
@@ -251,7 +331,7 @@ test.describe('phone controls', () => {
       }
       const links = page.getByRole('navigation', { name: 'Main' });
       await menu.tap();
-      await expect(links.getByRole('link')).toHaveCount(6);
+      await expect(links.getByRole('link', { name: 'Visit' })).toHaveAttribute('href', '#location');
       await expect(links.getByRole('link', { name: 'FAQ' })).toBeInViewport({ ratio: 1 });
       await page.keyboard.press('Escape');
       await expect(menu).toBeFocused();
@@ -286,7 +366,7 @@ test.describe('phone controls', () => {
     await expect.poll(() => gallery.evaluate(el => el.scrollLeft)).toBeGreaterThan(100);
     expect(await page.evaluate(() => scrollY)).toBe(scrollBefore);
     await panel.getByRole('link', { name: 'Book with Toon' }).tap();
-    await expect(page.locator('[name="artist"][value="toon"]')).toBeChecked();
+    await expect(page.locator('#booking [name="artist"][value="toon"]')).toBeChecked();
     const close = page.getByRole('button', { name: 'Close', exact: true });
     await expect(close).toBeFocused();
     await page.locator('#booking').evaluate(el => { el.scrollTop = el.scrollHeight; });
@@ -312,6 +392,28 @@ test('context loss hides the 3D controls and restoration recovers the panorama',
   await page.evaluate(() => window.__studio.restoreContext());
   await expect(page.locator('body')).not.toHaveClass(/no-webgl/);
 });
+test('Visit leads to the studio address, pinned map and directions even if the map is blocked', async ({ page, isMobile }) => {
+  const pin = '-1.2840726758751126,36.82512036765532';
+  await page.route('https://www.google.com/maps?**', route => route.abort());
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  if (!isMobile) await page.setViewportSize({ width: 821, height: 900 });
+  await ready(page);
+  await expect(page.locator('.nav__book')).toBeInViewport({ ratio: 1 });
+  if (isMobile) await page.getByRole('button', { name: 'Menu' }).click();
+  await page.getByRole('link', { name: 'Visit', exact: true }).click();
+  const location = page.getByRole('region', { name: 'Commonwealth House' });
+  await expect(location.getByRole('heading')).toBeInViewport();
+  await expect(location.locator('address')).toContainText('Moi Avenue, Nairobi');
+  await expect(location.locator('address')).toContainText('4th floor, Room 403');
+  const map = new URL(await location.locator('iframe').getAttribute('src'));
+  expect(map.searchParams.get('q')).toBe(pin);
+  const link = location.getByRole('link', { name: 'Get directions' });
+  await expect(link).toBeInViewport();
+  const directions = new URL(await link.getAttribute('href'));
+  expect(directions.pathname).toBe('/maps/dir/');
+  expect(directions.searchParams.get('destination')).toBe(pin);
+  await expect(page.getByRole('link', { name: 'Open in Google Maps' })).toHaveAttribute('href', 'https://maps.app.goo.gl/ArrUwUw9RJwJAqWaA');
+});
 test('no-JavaScript pages retain artists, booking destinations, FAQs and styling', async ({ browser, baseURL }) => {
   const context = await browser.newContext({ javaScriptEnabled: false });
   const page = await context.newPage();
@@ -320,6 +422,8 @@ test('no-JavaScript pages retain artists, booking destinations, FAQs and styling
   await expect(page.locator('#station-kabro .panel')).toBeVisible();
   await expect(page.locator('.loader')).not.toBeVisible();
   await expect(page.locator('.nav__book')).toHaveAttribute('href', /^(#contact|https:\/\/wa\.me\/\d+)$/);
+  await expect(page.locator('#location address')).toContainText('4th floor, Room 403');
+  await expect(page.locator('#location .btn')).toHaveAttribute('href', /^https:\/\/www\.google\.com\/maps\/dir\//);
   await page.getByText('Can I walk in?', { exact: true }).click();
   await expect(page.locator('#faq details[open]')).toContainText('Message the studio');
   await context.close();

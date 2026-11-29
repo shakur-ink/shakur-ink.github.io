@@ -2,8 +2,8 @@ import * as THREE from 'three';
 import gsap from 'gsap';
 import { ScrollTrigger } from 'gsap/ScrollTrigger';
 import Lenis from 'lenis';
-import { FILM, AUDIO, PANORAMA, ARTISTS, STORE } from './config.js';
-import { bookingConfigured, bookingMessage, bookingNumber, esc, localDate, storeMessage, storeNumber, validateBooking, validateStoreEnquiry, waLink } from './content.js';
+import { FILM, AUDIO, PANORAMA, ARTISTS, STORE, PRIVATE } from './config.js';
+import { bookingConfigured, bookingMessage, bookingNumber, esc, localDate, privateArtists, privateMessage, privateNumber, storeMessage, storeNumber, validateBooking, validatePrivate, validateStoreEnquiry, waLink } from './content.js';
 
 gsap.registerPlugin(ScrollTrigger);
 ScrollTrigger.config({ ignoreMobileResize: true });
@@ -59,6 +59,9 @@ const pointer = { x: 0, y: 0 };
 const look = { current: new THREE.Vector3(), projected: new THREE.Vector3(), forward: new THREE.Vector3() };
 const hotEls = $$('.hotspot[data-hot]');
 const storeHotEl = $('[data-store-hot]');
+const privateHotEl = $('[data-private-hot]');
+// Private-suite curtain: 0 open (stacked beside Braxy) … 1 drawn closed around Shakur's and Braxy's stations.
+const curtain = { value: 0, lag: 0, peek: 0 };
 
 function announce(message) {
   $('#studioStatus').textContent = message;
@@ -83,6 +86,7 @@ const shots = {
     const h = STORE.hot;
     return { lon: h.lon + (mobile() ? 0 : -16), lat: h.lat + (mobile() ? -8 : 4), fov: mobile() ? 66 : 56, ambient: .52, spotLon: h.lon, spotLat: h.lat + 4, spotSize: .48 };
   },
+  private: () => ({ lon: mobile() ? 253 : 266, lat: mobile() ? -2 : 8, fov: mobile() ? 82 : 64, ambient: .5, spotLon: 258, spotLat: 0, spotSize: .8 }),
   explore: () => ({ lon: mobile() ? 225 : 205, lat: mobile() ? -18 : -2, fov: mobile() ? 82 : 76, ambient: .9, spotLon: 205, spotLat: 0, spotSize: 1.4 }),
 };
 const cam = { ...shots.hero() };
@@ -92,6 +96,7 @@ function drift(shot, name, progress) {
   if (!reduced) {
     if (name === 'lounge') { next.lon -= progress * 4; next.fov -= progress * 3; }
     if (name === 'station' || name === 'store') { next.lon += progress * 3; next.fov -= progress * 4; }
+    if (name === 'private') { next.lon += progress * 2; next.fov -= progress * 3; }
     if (name === 'explore') next.lon += progress * 6;
   }
   return next;
@@ -123,6 +128,16 @@ function targetShot() {
     }
   }
   return target;
+}
+
+// Scrolling into the private chapter draws the curtain; scrolling on to the next stop opens it again.
+function curtainTarget() {
+  const i = chapters.findIndex((item) => item.el.dataset.shot === 'private');
+  if (i < 0) return 0;
+  const close = smooth(remap(chapters[i].transition.progress, .18, .92));
+  const next = chapters[i + 1];
+  const reopen = next ? smooth(remap(next.transition.progress, 0, .6)) : 0;
+  return close * (1 - reopen) * (1 - curtain.peek);
 }
 
 function setupScroll() {
@@ -285,6 +300,7 @@ let themeShift = null;
 let themeShiftFrom = 0;
 let veilBlinds = -1;
 const veilEl = $('.veil');
+const heroEl = $('.hero');
 function blindsAt(dark) {
   const x = clamp(dark / BLINDS_END, 0, 1);
   return x * x * (3 - 2 * x);
@@ -297,6 +313,7 @@ function syncVeil(dark) {
   if (value === veilBlinds || !veilEl) return;
   veilBlinds = value;
   veilEl.style.setProperty('--blinds', String(value));
+  heroEl.style.setProperty('--blinds', String(value));
 }
 function syncThemeControl() {
   if (!themeBtn) return;
@@ -680,7 +697,7 @@ function renderStoreBag() {
   const headCount = $('#storeHeadCount');
   if (headCount) headCount.textContent = String(total);
   if (storeBar) {
-    storeBar.hidden = total === 0 || storeActive || bookingActive || lbActive;
+    storeBar.hidden = total === 0 || storeActive || bookingActive || lbActive || privateActive;
     $('#storeBarCount').textContent = `${total} ${total === 1 ? 'item' : 'items'}`;
     const preview = storeBag.slice(0, 2).map((item) => {
       const p = STORE.products.find((x) => x.id === item.id);
@@ -834,6 +851,125 @@ if (storeDialog) {
   });
 }
 
+const privateDialog = $('#privateDialog');
+const privateForm = $('#privateForm');
+const peekBtn = $('[data-curtain-peek]');
+let privateActive = false;
+let privateScrollY = 0;
+let privateReturnFocus = null;
+let privateBackdropDown = false;
+let privateInert = [];
+const privateField = (name) => privateForm?.elements.namedItem(name);
+function updatePrivateRecipient() {
+  const el = $('#privateRecipient');
+  if (!el || !privateForm) return;
+  const id = [...privateField('artist')].find((r) => r.checked)?.value;
+  const artist = privateArtists().find((a) => a.id === id);
+  el.textContent = artist ? `Straight to ${artist.name}’s WhatsApp · Station ${artist.station}` : 'Choose who should receive your request.';
+}
+function openPrivateDialog(id, opener = document.activeElement) {
+  if (!privateDialog) return;
+  privateActive = true;
+  privateReturnFocus = opener;
+  privateScrollY = scrollY;
+  privateForm.hidden = false;
+  $('#privateDone').hidden = true;
+  privateDialog.setAttribute('aria-labelledby', 'privateDialogTitle');
+  $('#privateError').textContent = '';
+  $$('[aria-invalid]', privateForm).forEach((el) => el.removeAttribute('aria-invalid'));
+  const radios = [...privateField('artist')];
+  if (radios.some((r) => r.value === id)) radios.forEach((r) => { r.checked = r.value === id; });
+  updatePrivateRecipient();
+  privateField('date').min = localDate();
+  if (typeof privateDialog.showModal === 'function') privateDialog.showModal();
+  else {
+    privateDialog.setAttribute('open', '');
+    privateDialog.classList.add('fallback');
+    privateDialog.setAttribute('aria-modal', 'true');
+    privateInert = [...body.children].filter((el) => el !== privateDialog).map((el) => [el, el.inert]);
+    privateInert.forEach(([el]) => { el.inert = true; });
+  }
+  privateDialog.scrollTop = 0;
+  document.documentElement.classList.add('dialog-open');
+  lenis?.stop();
+  renderStoreBag();
+  (mobile() ? $('[data-private-close]', privateDialog) : privateField('name')).focus({ preventScroll: true });
+}
+function afterPrivateClose() {
+  if (!privateActive) return;
+  privateActive = false;
+  document.documentElement.classList.remove('dialog-open');
+  privateInert.forEach(([el, inert]) => { el.inert = inert; });
+  privateInert = [];
+  lenis?.start();
+  renderStoreBag();
+  privateReturnFocus?.focus({ preventScroll: true });
+  if (lenis) lenis.scrollTo(privateScrollY, { immediate: true, force: true });
+  else scrollTo({ top: privateScrollY, behavior: 'instant' });
+}
+function closePrivateDialog() {
+  if (typeof privateDialog.close === 'function') privateDialog.close();
+  else privateDialog.removeAttribute('open');
+  afterPrivateClose();
+}
+if (privateDialog) {
+  privateDialog.addEventListener('close', () => { if (!privateDialog.open) afterPrivateClose(); });
+  privateDialog.addEventListener('cancel', (e) => { e.preventDefault(); closePrivateDialog(); });
+  privateDialog.addEventListener('pointerdown', (e) => { privateBackdropDown = e.target === privateDialog; });
+  privateDialog.addEventListener('click', (e) => {
+    if ((e.target === privateDialog && privateBackdropDown) || e.target.closest('[data-private-close]')) closePrivateDialog();
+  });
+  privateDialog.addEventListener('keydown', (e) => {
+    if (!privateDialog.classList.contains('fallback')) return;
+    if (e.key === 'Escape') { e.preventDefault(); closePrivateDialog(); }
+  });
+  privateForm.addEventListener('input', (e) => e.target.removeAttribute('aria-invalid'));
+  privateForm.addEventListener('change', (e) => { if (e.target.name === 'artist') updatePrivateRecipient(); });
+  privateForm.addEventListener('submit', (e) => {
+    e.preventDefault();
+    const formData = new FormData(privateForm);
+    const data = Object.fromEntries(formData);
+    const invalid = validatePrivate(data);
+    if (invalid) {
+      $('#privateError').textContent = invalid.message;
+      const input = invalid.field === 'artist' ? privateField('artist')[0] : privateField(invalid.field);
+      if (invalid.field !== 'artist') {
+        input.setAttribute('aria-invalid', 'true');
+        input.setAttribute('aria-describedby', 'privateError');
+      }
+      input.focus();
+      return;
+    }
+    const number = privateNumber(data.artist);
+    if (!bookingConfigured(number)) {
+      $('#privateError').textContent = 'This WhatsApp number is unavailable. No request has been sent.';
+      return;
+    }
+    const url = waLink(privateMessage(data, formData.getAll('needs')), number);
+    $('#privateWaLink').href = url;
+    const link = document.createElement('a');
+    link.href = url;
+    link.target = '_blank';
+    link.rel = 'noopener noreferrer';
+    body.append(link);
+    link.click();
+    link.remove();
+    privateForm.hidden = true;
+    $('#privateDone').hidden = false;
+    privateDialog.setAttribute('aria-labelledby', 'privateDoneTitle');
+    privateDialog.scrollTop = 0;
+    $('#privateDoneTitle').focus();
+  });
+}
+// "Peek inside" pulls the drawn curtain back while the visitor stays on the private stop.
+function setPeek(open) {
+  if (!peekBtn) return;
+  peekBtn.setAttribute('aria-pressed', String(open));
+  peekBtn.textContent = open ? 'Draw the curtain' : 'Peek inside';
+  gsap.to(curtain, { peek: open ? 1 : 0, duration: reduced ? 0 : 1.6, ease: 'power2.inOut', overwrite: true });
+}
+if (peekBtn) peekBtn.hidden = false;
+
 document.addEventListener('click', (e) => {
   if (!e.target.closest('.nav__toggle')) closeMenu();
   const filterBtn = e.target.closest('[data-store-filter]');
@@ -873,10 +1009,13 @@ document.addEventListener('click', (e) => {
   if (openBag) { e.preventDefault(); openStoreDialog(openBag); return; }
   const storeHot = e.target.closest('[data-store-hot]');
   if (storeHot) { e.preventDefault(); navigate('#store'); return; }
+  const privateOpen = e.target.closest('[data-private-open], [data-private-hot]');
+  if (privateOpen && privateDialog) { e.preventDefault(); openPrivateDialog(privateOpen.dataset.privateOpen, privateOpen); return; }
+  if (e.target.closest('[data-curtain-peek]')) { setPeek(curtain.peek < .5); return; }
   const stepBtn = e.target.closest('[data-station-step]');
-  if (stepBtn && (activeStation >= 0 || mode === 'store')) {
-    const stops = [...ARTISTS.map((a) => `#station-${a.id}`), '#store-stop'];
-    const cur = mode === 'store' ? stops.length - 1 : activeStation;
+  if (stepBtn && (activeStation >= 0 || mode === 'store' || mode === 'private')) {
+    const stops = [...ARTISTS.map((a) => `#station-${a.id}`), '#private-stop', '#store-stop'];
+    const cur = mode === 'store' ? stops.length - 1 : mode === 'private' ? stops.length - 2 : activeStation;
     const next = (cur + Number(stepBtn.dataset.stationStep) + stops.length) % stops.length;
     navigate(stops[next]);
     return;
@@ -917,7 +1056,7 @@ document.addEventListener('click', (e) => {
 });
 
 canvas.addEventListener('pointerdown', (e) => {
-  if (dialog.open || lightbox?.open || storeDialog?.open || e.button !== 0) return;
+  if (dialog.open || lightbox?.open || storeDialog?.open || privateDialog?.open || e.button !== 0) return;
   dragging = { x: e.clientX, y: e.clientY, lon: drag.targetLon, lat: drag.targetLat, type: e.pointerType, id: e.pointerId };
   canvas.setPointerCapture(e.pointerId);
   body.classList.add('is-dragging');
@@ -1032,6 +1171,26 @@ async function setupAudio() {
   } catch (error) { console.warn('Optional studio audio unavailable.', error); }
 }
 
+// Private-suite curtain track, fitted to the two visible rod segments in the panorama (lon 196–214 and 291–311)
+// and joined by a tangent-matched curve across the blurred span. Plan distance r and arc length s (from the
+// curtain stack, + toward Shakur) are polynomials in t = (lon - 255) / 63, in units of the rod's height above
+// the camera. The drawn curtain spans lon 311.5 (stack) to 222.8, clear of the chair in front of the platform.
+const CURTAIN = {
+  r: [1.656312, -0.214609, 0.909326, -0.177801, 0.478282, -0.347326, -0.056827, 0.353900, 0.435304, -0.366665],
+  s: [1.996965, -1.835163, 0.203039, -0.626007, 0.331375, -0.387287, -0.270649, 0.122028, 0.388266, -0.348876],
+  span: 3.1043, hem: 2.22, rod: 0.0085,
+  rings: [[232.7, 0.6, 0.066], [269.1, -4.6, 0.06]],
+};
+const glslFloat = (v) => {
+  const text = String(+v.toFixed(6));
+  return /[.e]/.test(text) ? text : `${text}.0`;
+};
+const glslPoly = (c) => c.slice(0, -1).reduceRight((acc, k) => `(${glslFloat(k)} + t * ${acc})`, glslFloat(c.at(-1)));
+const glslDir = (lon, lat) => {
+  const v = direction(lon, lat, new THREE.Vector3());
+  return `vec3(${glslFloat(v.x)}, ${glslFloat(v.y)}, ${glslFloat(v.z)})`;
+};
+
 function initScene() {
   renderer = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'default' });
   renderer.setPixelRatio(Math.min(devicePixelRatio, 1.5));
@@ -1048,6 +1207,7 @@ function initScene() {
       uBiasA: { value: 4.5 }, uBiasB: { value: 4.5 }, uBiasLight: { value: 5.5 },
       uSpot: { value: new THREE.Vector3() }, uAmbient: { value: .85 },
       uSpotSize: { value: .9 }, uTime: { value: 0 },
+      uCurtain: { value: 0 }, uCurtainLag: { value: 0 },
     },
     vertexShader: `
       varying vec3 vDir;
@@ -1059,8 +1219,32 @@ function initScene() {
       uniform sampler2D uTexA, uTexB, uTexLight, uLightMap, uPatch, uPatchLight;
       uniform vec4 uPatchRect;
       uniform float uMix, uHasLight, uDark, uMood, uPatchMix, uBiasA, uBiasB, uBiasLight, uAmbient, uSpotSize, uTime;
+      uniform float uCurtain, uCurtainLag;
       uniform vec3 uSpot;
       varying vec3 vDir;
+      float trackR(float t) { return ${glslPoly(CURTAIN.r)}; }
+      float trackS(float t) { return ${glslPoly(CURTAIN.s)}; }
+      float hash12(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+      float vnoise(vec2 p) {
+        vec2 i = floor(p), f = fract(p);
+        f = f * f * (3.0 - 2.0 * f);
+        return mix(mix(hash12(i), hash12(i + vec2(1.0, 0.0)), f.x), mix(hash12(i + vec2(0.0, 1.0)), hash12(i + vec2(1.0, 1.0)), f.x), f.y);
+      }
+      // Fold displacement (about -1..1) along the fabric at normalised height h (1 heading ... 0 hem):
+      // rounded crests, tight dark troughs, irregular widths that wander slightly toward the hem.
+      float folds(float m, float h) {
+        float p = m * 33.0;
+        float w = p + 1.1 * sin(p * 0.29 + 1.7) + 0.6 * sin(p * 0.113 + 4.0) + (1.0 - h) * 0.8 * sin(m * 3.1 + h * 2.3);
+        float amp = 0.62 + 0.38 * sin(p * 0.21 + 0.6) * sin(p * 0.077 + 2.0);
+        float body = (cos(w) - 0.28 * cos(2.0 * w)) * amp + 0.16 * sin(p * 2.63 + 0.9 + h * 3.0) * (1.0 - h);
+        float head = cos(p) - 0.28 * cos(2.0 * p);
+        return mix(body, head, smoothstep(0.7, 0.955, h));
+      }
+      // A ring light behind the drawn fabric: wide scatter, a brighter core and a faint blurred ring.
+      float ringGlow(vec3 d, vec3 ringDir, float radius) {
+        float a = length(d - ringDir);
+        return exp(-pow(a / 0.11, 2.0)) * 0.55 + exp(-pow(a / 0.3, 2.0)) * 0.3 + exp(-pow((a - radius) / 0.04, 2.0)) * 0.22;
+      }
       void main() {
         vec3 d = normalize(vDir);
         vec2 uv = vec2(atan(d.z, d.x) / 6.28318530718, acos(clamp(d.y, -1.0, 1.0)) / 3.14159265359);
@@ -1086,6 +1270,80 @@ function initScene() {
             glowDark = mix(glowDark, textureGrad(uPatch, puv, pdx * 45.2548, pdy * 45.2548).rgb, pm);
           }
         }
+        // ---- Private suite: ceiling track (always) and the drawn curtain (uCurtain > 0) ----
+        // y is the ray's height where it meets the track's vertical plane; the rod sits at y = 1.
+        float lonD = fract(uv.x) * 360.0;
+        float hz = max(length(d.xz), 0.05);
+        float tt = (lonD - 255.0) / 63.0;
+        float tr = trackR(tt);
+        float ts = trackS(tt);
+        float ty = tr * d.y / hz;
+        float fy = fwidth(ty);
+        float fs = fwidth(ts);
+        float span = lonD > 192.0 && lonD < 318.0 ? 1.0 : 0.0;
+        float rodW = ${glslFloat(CURTAIN.rod)} / hz;
+        float ry = (ty - 1.0) / rodW;
+        float rodA = span * (1.0 - smoothstep(rodW - fy, rodW + fy, abs(ty - 1.0)))
+          * smoothstep(211.5, 215.5, lonD) * (1.0 - smoothstep(289.0, 293.0, lonD));
+        vec3 rodCol = vec3(0.0032, 0.003, 0.0029) + vec3(0.075, 0.064, 0.052) * exp(-pow((ry - 0.42) / 0.24, 2.0))
+          + vec3(0.01) * exp(-pow((ry + 0.55) / 0.3, 2.0));
+        float cA = 0.0;
+        float shadeOpen = 1.0;
+        float poolC = 0.5;
+        float lit = 0.0;
+        vec3 fabD = vec3(0.0), fabL = vec3(0.0), haloG = vec3(0.0), leakD = vec3(0.0);
+        if (uCurtain > 0.001 && span > 0.5) {
+          float yTop = 0.966, yHem = -${glslFloat(CURTAIN.hem)};
+          float hN = clamp((ty - yHem) / (yTop - yHem), 0.0, 1.0);
+          float lead = uCurtain * ${glslFloat(CURTAIN.span)} - uCurtainLag * (1.0 - hN) * (1.0 - hN);
+          float full = mix(1.6, 1.0, uCurtain);
+          float m = (lead - ts) * full + 0.37;
+          float fC = folds(m, hN);
+          float depth = mix(0.03, 0.042, 1.0 - hN) * (1.0 - 0.5 * smoothstep(0.86, 1.0, hN)) * mix(1.45, 1.0, uCurtain);
+          float sl = (folds(m + 0.003, hN) - folds(m - 0.003, hN)) / 0.006 * depth * full;
+          float yC = (tr - fC * depth) * d.y / hz;
+          float topY = yTop - 0.0025 * (0.5 - 0.5 * cos(m * 33.0));
+          float inS = smoothstep(-0.055, 0.02, ts) * (1.0 - smoothstep(lead - fs * 1.5, lead + fs * 1.5, ts));
+          float inY = smoothstep(yHem - fy, yHem + fy, yC) * (1.0 - smoothstep(topY - fy, topY + fy, yC));
+          // Glider hooks between the heading and the rod, one per pleat.
+          float hookPh = abs(fract(m * 33.0 / 6.28318530718 + 0.5) - 0.5);
+          float hookA = inS * (1.0 - smoothstep(0.018, 0.03, hookPh)) * step(topY, yC) * (1.0 - smoothstep(1.0 - rodW * 0.6 - fy, 1.0 - rodW * 0.6 + fy, ty));
+          cA = max(inS * inY, hookA);
+          vec2 nrm = normalize(vec2(-sl, 1.0));
+          float key = max(dot(nrm, vec2(0.55, 0.835)), 0.0);
+          float fill = max(dot(nrm, vec2(-0.42, 0.907)), 0.0);
+          float ao = mix(0.18, 1.0, smoothstep(-1.15, 0.55, fC));
+          float sheen = pow(1.0 - abs(nrm.y), 2.2);
+          float lightV = mix(0.62, 1.08, smoothstep(0.0, 0.9, hN)) * (1.0 - 0.38 * smoothstep(0.95, 0.99, hN));
+          float lightS = mix(0.82, 1.16, smoothstep(0.4, 3.0, ts));
+          float grainAA = 1.0 - smoothstep(0.002, 0.012, fs * full);
+          float grain = (vnoise(vec2(m * 240.0, ty * 30.0)) - 0.5) * 0.1 * grainAA + (vnoise(vec2(m * 17.0, ty * 1.6)) - 0.5) * 0.14;
+          float edge = smoothstep(lead - 0.045, lead - 0.006, ts) * (1.0 - smoothstep(lead - 0.006, lead, ts) * 0.6);
+          float hemLine = exp(-pow((hN - 0.03) / 0.007, 2.0)) * 0.4;
+          float shade = (key * 0.9 + fill * 0.2) * ao * lightV * lightS * (1.0 + 0.5 * edge) * (1.0 - hemLine);
+          vec3 fab = mix(vec3(0.0018, 0.0017, 0.0019), vec3(0.078, 0.071, 0.065), shade * shade * 1.25)
+            + vec3(0.04, 0.037, 0.035) * sheen * ao * lightV;
+          fab *= 1.0 + grain;
+          fab = mix(fab, vec3(0.0012), hookA * (1.0 - inS * inY));
+          // Dark mode: the two ring lights behind the fabric glow through it as soft halos.
+          float halo = ringGlow(d, ${glslDir(CURTAIN.rings[0][0], CURTAIN.rings[0][1])}, ${glslFloat(CURTAIN.rings[0][2])})
+            + ringGlow(d, ${glslDir(CURTAIN.rings[1][0], CURTAIN.rings[1][1])}, ${glslFloat(CURTAIN.rings[1][2])});
+          float trans = (0.72 + 0.28 * smoothstep(-1.0, 0.8, fC)) * (0.95 + 0.05 * sin(uTime * 0.8)) * (1.0 - hookA * (1.0 - inS * inY));
+          vec3 haloC = vec3(1.0, 0.6, 0.3) * halo * trans;
+          fabD = fab + haloC * 0.14;
+          fabL = fab * vec3(0.58, 0.59, 0.61) * mix(0.9, 1.25, smoothstep(0.8, 3.0, ts)) + haloC * 0.004;
+          haloG = haloC * 0.55;
+          poolC = 0.4 + 0.6 * clamp(halo * trans, 0.0, 1.0);
+          // Light slipping under the hem and a soft shadow on the alcove beside the leading edge.
+          float under = inS * smoothstep(yHem + 0.02, yHem - 0.005, yC) * exp(-max(yHem - yC, 0.0) / 0.07);
+          leakD = vec3(1.0, 0.6, 0.3) * under * 0.05;
+          lit = under;
+          float beside = step(lead, ts) * (1.0 - smoothstep(${glslFloat(CURTAIN.span)}, ${glslFloat(CURTAIN.span)} + 0.15, ts))
+            * smoothstep(yHem, yHem + 0.15, ty) * (1.0 - smoothstep(yTop - 0.08, yTop, ty));
+          shadeOpen = 1.0 - 0.32 * uCurtain * beside * exp(-max(ts - lead, 0.0) / 0.14);
+        }
+        cDark = mix(mix(cDark * shadeOpen, rodCol, rodA), fabD, cA) + leakD;
+        glowDark = mix(glowDark, haloG, cA);
         vec3 c = cDark;
         vec3 glow = glowDark;
         float darkAmt = 1.0;
@@ -1093,7 +1351,9 @@ function initScene() {
         vec4 lm = vec4(0.0, 1.0, 0.0, 1.0);
         if (uHasLight > 0.5) {
           lm = texture2D(uLightMap, vec2(fract(uv.x), uv.y));
-          pool = lm.a;
+          lm.rb = mix(lm.rb, vec2(0.0, 0.42), cA);
+          pool = mix(lm.a, poolC, cA);
+          pool = max(pool, lit);
         }
         if (uHasLight > 0.5 && uDark < 0.999) {
           vec3 cLight = textureGrad(uTexLight, uv, dx, dy).rgb;
@@ -1102,6 +1362,8 @@ function initScene() {
             cLight = mix(cLight, textureGrad(uPatchLight, puv, pdx, pdy).rgb, pm);
             glowLight = mix(glowLight, textureGrad(uPatchLight, puv, pdx * 45.2548, pdy * 45.2548).rgb, pm);
           }
+          cLight = mix(mix(cLight * mix(1.0, shadeOpen, 0.6), rodCol * 1.7, rodA), fabL, cA);
+          glowLight = mix(glowLight, vec3(0.0), cA);
           // Phase 1: zebra roller blinds glide down behind foreground chairs & ring lights
           float blindsP = smoothstep(0.0, 0.62, uDark);
           float blindCover = 1.0 - smoothstep(blindsP - 0.018, blindsP + 0.018, lm.g);
@@ -1122,7 +1384,7 @@ function initScene() {
         c *= mix(1.04, 1.0, darkAmt);
         float lum = dot(c, vec3(0.2126, 0.7152, 0.0722));
         vec3 satTint = mix(vec3(1.0, 1.0, 1.0), vec3(1.04, 0.99, 0.92), darkAmt);
-        c = pow(mix(vec3(lum), c, mix(0.96, 0.85, darkAmt)), vec3(mix(1.02, 1.12, darkAmt))) * satTint;
+        c = pow(mix(vec3(lum), c, mix(1.03, 0.85, darkAmt)), vec3(mix(1.06, 1.12, darkAmt))) * satTint;
         c += glow * smoothstep(0.55, 1.0, dot(glow, vec3(0.2126, 0.7152, 0.0722))) * mix(0.05, 0.35, darkAmt) * vec3(1.0, 0.78, 0.48);
         float spot = smoothstep(cos(uSpotSize), cos(uSpotSize * 0.35), dot(d, uSpot));
         float flicker = 1.0 + 0.008 * darkAmt * sin(uTime * 7.0) * sin(uTime * 2.3);
@@ -1312,6 +1574,7 @@ function updateMode() {
   const nextMode = current?.dataset.shot || 'hero';
   const nextStation = nextMode === 'station' ? Number(current.dataset.index) : -1;
   if (nextMode === mode && nextStation === activeStation) return;
+  if (mode === 'private' && nextMode !== 'private' && curtain.peek > 0) setPeek(false);
   mode = nextMode;
   activeStation = nextStation;
   body.dataset.mode = mode;
@@ -1320,21 +1583,22 @@ function updateMode() {
     if (i === activeStation) el.setAttribute('aria-current', 'step');
     else el.removeAttribute('aria-current');
   });
-  const railStore = $('[data-rail-store]');
-  if (railStore) {
-    const onStore = mode === 'store';
-    railStore.classList.toggle('is-active', onStore);
-    if (onStore) railStore.setAttribute('aria-current', 'step');
-    else railStore.removeAttribute('aria-current');
+  for (const [el, on] of [[$('[data-rail-private]'), mode === 'private'], [$('[data-rail-store]'), mode === 'store']]) {
+    if (!el) continue;
+    el.classList.toggle('is-active', on);
+    if (on) el.setAttribute('aria-current', 'step');
+    else el.removeAttribute('aria-current');
   }
   if (stationHud) {
-    const showHud = (mode === 'station' && activeStation >= 0 || mode === 'store') && !body.classList.contains('past-journey');
+    const showHud = (mode === 'station' && activeStation >= 0 || mode === 'store' || mode === 'private') && !body.classList.contains('past-journey');
     stationHud.classList.toggle('is-on', showHud);
     stationHud.setAttribute('aria-hidden', String(!showHud));
     if (showHud) {
-      const total = ARTISTS.length + 1;
+      const total = ARTISTS.length + 2;
       if (mode === 'store') {
         stationHudLabel.textContent = `0${total} / 0${total} · Supplies`;
+      } else if (mode === 'private') {
+        stationHudLabel.textContent = `0${total - 1} / 0${total} · Private suite`;
       } else {
         const a = ARTISTS[activeStation];
         stationHudLabel.textContent = `${a.station} / 0${total} · ${a.name}`;
@@ -1348,7 +1612,7 @@ function projectHotspot(el, hot, show) {
   look.projected.copy(look.current).multiplyScalar(5).project(camera);
   const x = (look.projected.x * .5 + .5) * viewWidth;
   const y = (-look.projected.y * .5 + .5) * viewHeight;
-  const visible = show && !capture && !contextLost && !dialog.open && !lightbox?.open && !storeDialog?.open
+  const visible = show && !capture && !contextLost && !dialog.open && !lightbox?.open && !storeDialog?.open && !privateDialog?.open
     && !body.classList.contains('past-journey') && filmOpacity < .1
     && look.current.dot(look.forward) > .1 && x > 26 && x < viewWidth - 26 && y > 90 && y < innerHeight - 30;
   el.classList.toggle('is-on', visible);
@@ -1363,6 +1627,7 @@ function updateHotspots() {
     projectHotspot(hotEls[i], artist.hot, mode === 'explore' || (mode === 'station' && i === activeStation));
   });
   projectHotspot(storeHotEl, STORE.hot, mode === 'explore' || mode === 'store');
+  projectHotspot(privateHotEl, PRIVATE.hot, mode === 'private' && curtain.value > .72);
 }
 function updateFilm(dt) {
   if (!filmReady || !filmTrigger) return;
@@ -1407,6 +1672,15 @@ function tick(time, deltaTime) {
   u.uSpotSize.value = cam.spotSize;
   u.uDark.value = themeAnim.dark;
   syncVeil(themeAnim.dark);
+  const curtainGoal = capture ? capture.curtain ?? 0 : curtainTarget();
+  const curtainPrev = curtain.value;
+  curtain.value += (curtainGoal - curtain.value) * (capture || reduced ? 1 : damping(4.5, dt));
+  if (Math.abs(curtainGoal - curtain.value) < 1e-4) curtain.value = curtainGoal;
+  // The hem trails the leading edge while the curtain moves, then settles.
+  const swing = capture || reduced ? 0 : clamp((curtain.value - curtainPrev) / dt * .09, -.12, .12);
+  curtain.lag += (swing - curtain.lag) * damping(6, dt);
+  u.uCurtain.value = curtain.value;
+  u.uCurtainLag.value = curtain.lag;
   if (lightReady && u.uMood.value < 1) u.uMood.value = capture || reduced ? 1 : Math.min(1, u.uMood.value + dt / 1.8);
   if (texturePatch && patchMix < 1) patchMix = capture || reduced ? 1 : Math.min(1, patchMix + dt * 3);
   u.uPatchMix.value = mobile() && texturePatch ? patchMix : 0;
@@ -1483,7 +1757,7 @@ async function boot() {
         const found = typeof name === 'string'
           ? (shots[name]?.() || shots.station(ARTISTS.findIndex((a) => a.id === name)))
           : { ...shots.explore(), ...name };
-        capture = { ...found };
+        capture = { ...found, curtain: name === 'private' ? 1 : (found.curtain ?? 0) };
         body.classList.add('is-capture');
         return capture;
       },
@@ -1491,7 +1765,7 @@ async function boot() {
       get quality() { return quality; },
       setTheme(next, immediate = true) { return setTheme(next, immediate); },
       setDarkProgress(v) { gsap.killTweensOf(themeAnim); themeAnim.dark = clamp(Number(v), 0, 1); },
-      get state() { return { mode, activeStation, cam: { ...cam }, drag: { ...drag }, filmReady, filmOpacity, contextLost, patchLoaded: Boolean(texturePatch), theme, lightReady, darkProgress: themeAnim.dark }; },
+      get state() { return { mode, activeStation, cam: { ...cam }, drag: { ...drag }, filmReady, filmOpacity, contextLost, patchLoaded: Boolean(texturePatch), theme, lightReady, darkProgress: themeAnim.dark, curtain: curtain.value }; },
       loseContext() { renderer?.forceContextLoss(); },
       restoreContext() { renderer?.forceContextRestore(); },
     };

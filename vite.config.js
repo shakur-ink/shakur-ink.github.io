@@ -11,7 +11,8 @@ export default defineConfig({
         return html.replace(/<!--@(\w+)-->/g, (_, key) => {
           if (!(key in content)) throw new Error(`Unknown studio template: ${key}`);
           return content[key];
-        }).replaceAll('{{wa}}', content.wa).replaceAll('{{storeWa}}', content.storeWa);
+        }).replaceAll('{{wa}}', content.wa).replaceAll('{{storeWa}}', content.storeWa)
+          .replaceAll('{{privateWa}}', content.privateWa);
       },
     },
   }],
