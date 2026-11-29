@@ -476,6 +476,65 @@ test('Skip link moves keyboard focus to the first artist station', async ({ page
   await page.keyboard.press('Enter');
   await expect(page.locator('#station-kabro')).toBeFocused();
 });
+test('artwork shows a blurred preview and loader until each image arrives, then fades it in', async ({ page }) => {
+  let held = [];
+  const release = (match) => {
+    const go = held.filter(([url]) => match(url));
+    held = held.filter((entry) => !go.includes(entry));
+    go.forEach(([, resolve]) => resolve());
+  };
+  await page.route('**/media/work/**', (route) => new Promise((resolve) => {
+    held.push([route.request().url(), () => resolve(route.continue())]);
+  }));
+  await ready(page, '/#portfolios');
+  await page.getByRole('tab', { name: /Shakur/ }).click();
+  const tile = page.locator('#work-shakur .work__tile').first();
+  await expect.poll(() => held.some(([url]) => url.includes('shakur-2026-11-07'))).toBe(true);
+  await expect(tile).not.toHaveClass(/is-loaded/);
+  expect(await tile.locator('img').evaluate((img) => getComputedStyle(img).opacity)).toBe('0');
+  expect(await tile.evaluate((el) => getComputedStyle(el, '::before').backgroundImage)).toContain('data:image/webp');
+  // Release whichever size the browser chose for this tile (thumb, or full on dense screens).
+  release((url) => url.includes('shakur-2026-11-07.jpg'));
+  await expect(tile).toHaveClass(/is-loaded/);
+  await expect(tile.locator('img')).toHaveCSS('opacity', '1');
+
+  await tile.locator('a').click();
+  await expect(page.locator('#lightbox')).toBeVisible();
+  await expect.poll(() => held.some(([url]) => url.endsWith('/media/work/shakur-2026-11-07.jpg'))
+    || page.locator('#lightboxFrame').getAttribute('data-state').then((state) => state === 'full')).toBe(true);
+  release((url) => url.endsWith('/media/work/shakur-2026-11-07.jpg'));
+  await expect(page.locator('#lightboxFrame')).toHaveAttribute('data-state', 'full');
+  await page.getByRole('button', { name: 'Next piece' }).click();
+  const frame = page.locator('#lightboxFrame');
+  await expect(frame).toHaveAttribute('data-state', 'loading');
+  await expect(frame).toHaveAttribute('aria-busy', 'true');
+  await expect(frame.locator('.lightbox__loader')).toHaveCSS('opacity', '1');
+  release((url) => url.endsWith('/thumbs/shakur-2025-10-10.jpg'));
+  await expect(frame).toHaveAttribute('data-state', 'preview');
+  await expect(page.locator('#lightboxImg')).toHaveAttribute('src', '/media/work/thumbs/shakur-2025-10-10.jpg');
+  release((url) => url.endsWith('/media/work/shakur-2025-10-10.jpg'));
+  await expect(frame).toHaveAttribute('data-state', 'full');
+  await expect(frame).not.toHaveAttribute('aria-busy');
+  await expect(page.locator('#lightboxImg')).toHaveAttribute('src', '/media/work/shakur-2025-10-10.jpg');
+  await expect(frame.locator('.lightbox__loader')).toHaveCSS('opacity', '0');
+  release(() => true);
+  await page.unroute('**/media/work/**');
+});
+test('a missing artwork image fails gracefully in the grid and lightbox', async ({ page }) => {
+  await page.route(/\/media\/work\/(thumbs\/)?shakur-2025-10-10\.jpg$/, (route) => route.fulfill({ status: 404, body: '' }));
+  await ready(page, '/#portfolios');
+  await page.getByRole('tab', { name: /Shakur/ }).click();
+  const tile = page.locator('#work-shakur .work__tile').nth(1);
+  await tile.locator('img').evaluate((img) => { img.loading = 'eager'; });
+  await expect(tile).toHaveClass(/is-failed/);
+  await page.locator('#work-shakur .work__tile a').first().click();
+  await page.getByRole('button', { name: 'Next piece' }).click();
+  await expect(page.locator('#lightboxFrame')).toHaveAttribute('data-state', 'failed');
+  await expect(page.locator('.lightbox__failed')).toBeVisible();
+  await page.getByRole('button', { name: 'Next piece' }).click();
+  await expect(page.locator('#lightboxFrame')).toHaveAttribute('data-state', /preview|full/);
+  await expect(page.locator('.lightbox__failed')).toBeHidden();
+});
 test('texture failure preserves content and booking instead of stranding the loader', async ({ page }) => {
   await page.route('**/media/studio-360-2k.jpg', (r) => r.abort());
   await ready(page);

@@ -60,7 +60,13 @@ Edit `src/config.js`:
   `src`, `size` (`[width, height]` of the full image), `post`, `posted` and
   descriptive `alt` text. Gallery tiles take each piece's own proportions
   (masonry columns on desktop, equal-height swipe slides on phones), so nothing
-  is cropped. Each station card previews three
+  is cropped. While photos load, each tile and store card shows a blurred 16px
+  preview (embedded from `src/placeholders.json`) with a soft shimmer, then fades
+  the photo in; the lightbox shows the cached tile copy with a small ring loader
+  until the full-size photo arrives and preloads the neighbouring pieces. After
+  adding or replacing portfolio or store photos, run
+  `python3 scripts/placeholders.py` (needs Pillow) to refresh the previews.
+  Each station card previews three
   pieces and links to `#work-{id}`, which opens that artist's tab in the
   portfolio section. Without JavaScript, all portfolios show stacked.
 - **Studio supplies (`STORE` in `src/config.js`):** powers the 360° Supply

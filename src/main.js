@@ -237,6 +237,40 @@ $$('.portfolio-gallery a').forEach((link) => {
   $('.sr-only', link).textContent = ', open artwork preview';
   $('figcaption i', link).textContent = 'View piece +';
 });
+// Image loading: hosts show a blurred preview and shimmer until their photo arrives, then fade it in.
+const IMAGE_HOSTS = '.work__tile, .product-card__media';
+const WATCHED_IMAGES = ':is(.work__tile, .product-card__media, .work-peek, .picker__row) img';
+// Shimmer only while a pending image is near the viewport, so off-screen lazy images cost nothing.
+const shimmerWatch = 'IntersectionObserver' in window
+  ? new IntersectionObserver((entries) => entries.forEach((e) => e.target.classList.toggle('is-near', e.isIntersecting)), { rootMargin: '150px' })
+  : null;
+function watchImage(img) {
+  const host = img.closest(IMAGE_HOSTS) || img;
+  const settle = (ok) => {
+    host.classList.add(ok ? 'is-loaded' : 'is-failed');
+    if (ok) host.classList.remove('is-failed');
+    shimmerWatch?.unobserve(host);
+    host.classList.remove('is-near');
+  };
+  if (img.complete && img.getAttribute('src')) {
+    host.classList.add('is-instant');
+    settle(img.naturalWidth > 0);
+    return;
+  }
+  if (shimmerWatch) shimmerWatch.observe(host);
+  else host.classList.add('is-near');
+  img.addEventListener('load', () => settle(true));
+  img.addEventListener('error', () => settle(false), { once: true });
+}
+$$(WATCHED_IMAGES).forEach(watchImage);
+// Start fetching an artist's pieces as soon as their tab is hovered or focused.
+const warmPanel = (panel) => panel && $$('img[loading="lazy"]', panel).forEach((img) => { img.loading = 'eager'; });
+for (const tab of workTabs) {
+  const warm = () => warmPanel(workPanel(tab));
+  tab.addEventListener('pointerenter', warm, { once: true });
+  tab.addEventListener('focus', warm, { once: true });
+}
+
 function selectWork(id, focus = false) {
   const tab = workTabs.find((t) => t.dataset.workTab === id);
   if (!tab || !$('#portfolios').classList.contains('has-tabs')) return false;
@@ -552,6 +586,64 @@ let lbReturnFocus = null;
 let lbBackdropDown = false;
 let lbSwipeX = null;
 let lbInert = [];
+const lbLoaded = new Set();
+let lbLoadToken = 0;
+const workThumb = (work) => work.size ? work.src.replace('/media/work/', '/media/work/thumbs/') : work.src;
+function fetchImage(src) {
+  return new Promise((resolve, reject) => {
+    const image = new Image();
+    image.decoding = 'async';
+    image.onload = () => (image.decode ? image.decode().catch(() => {}) : Promise.resolve()).then(() => resolve(image));
+    image.onerror = reject;
+    image.src = src;
+  });
+}
+// Keep the current image (dimmed, with a ring loader) until the next piece can be shown: the
+// already-cached tile copy first, then the full-size photo when it arrives.
+function showLightboxImage(artist, work) {
+  const token = ++lbLoadToken;
+  const frame = $('#lightboxFrame');
+  const img = $('#lightboxImg');
+  const tile = $$(`#work-${artist.id} .work__tile`)[artist.work.indexOf(work)];
+  frame.style.setProperty('--lqip', tile?.style.getPropertyValue('--lqip') || 'none');
+  frame.style.setProperty('--ar', work.size ? `${work.size[0]} / ${work.size[1]}` : 'auto');
+  const show = (src, state) => {
+    if (token !== lbLoadToken || (state === 'preview' && frame.dataset.state === 'full')) return;
+    if (work.size) { img.width = work.size[0]; img.height = work.size[1]; }
+    else { img.removeAttribute('width'); img.removeAttribute('height'); }
+    img.src = src;
+    img.alt = work.alt;
+    frame.dataset.state = state;
+    if (state === 'full') frame.removeAttribute('aria-busy');
+  };
+  if (lbLoaded.has(work.src)) { show(work.src, 'full'); return; }
+  frame.dataset.state = img.getAttribute('src') ? 'loading' : 'empty';
+  frame.setAttribute('aria-busy', 'true');
+  let previewFailed = false;
+  const thumb = workThumb(work);
+  if (thumb !== work.src) {
+    fetchImage(thumb).then(() => show(thumb, 'preview'), () => { previewFailed = true; });
+  }
+  fetchImage(work.src).then(() => {
+    lbLoaded.add(work.src);
+    show(work.src, 'full');
+  }, () => {
+    if (token !== lbLoadToken) return;
+    if (frame.dataset.state === 'preview') { frame.removeAttribute('aria-busy'); return; }
+    if (previewFailed || thumb === work.src) {
+      frame.dataset.state = 'failed';
+      frame.removeAttribute('aria-busy');
+      img.removeAttribute('src');
+      img.alt = '';
+    } else {
+      fetchImage(thumb).then(() => { show(thumb, 'preview'); frame.removeAttribute('aria-busy'); }, () => {
+        if (token !== lbLoadToken) return;
+        frame.dataset.state = 'failed';
+        frame.removeAttribute('aria-busy');
+      });
+    }
+  });
+}
 function renderLightbox() {
   if (!lbState) return;
   const artist = ARTISTS.find((a) => a.id === lbState.artistId);
@@ -560,14 +652,10 @@ function renderLightbox() {
   $('#lightboxKicker').textContent = `Station ${artist.station} · ${artist.style}`;
   $('#lightboxTitle').textContent = artist.name;
   $('#lightboxCount').textContent = `${lbState.index + 1} / ${artist.work.length}`;
-  const img = $('#lightboxImg');
-  if (work.size) { img.width = work.size[0]; img.height = work.size[1]; }
-  else { img.removeAttribute('width'); img.removeAttribute('height'); }
-  img.src = work.src;
-  img.alt = work.alt;
+  showLightboxImage(artist, work);
   for (const step of [1, -1]) {
     const next = artist.work[(lbState.index + step + artist.work.length) % artist.work.length];
-    if (next && next !== work) new Image().src = next.src;
+    if (next && next !== work) fetchImage(next.src).then(() => lbLoaded.add(next.src), () => {});
   }
   $('#lightboxDesc').textContent = work.alt;
   $('#lightboxDate').textContent = work.posted;

@@ -774,12 +774,46 @@ body::before { content: ''; position: fixed; inset: 0; background: var(--ink) ur
   padding: 18px 16px; min-height: 0; background: radial-gradient(ellipse at center, rgba(201, 163, 91, 0.06), transparent 70%);
 }
 .lightbox__frame {
-  margin: 0; display: grid; place-items: center; max-height: min(60dvh, 560px); overflow: hidden;
+  --frame-h: min(60dvh, 560px);
+  position: relative; isolation: isolate; justify-self: center; max-width: 100%;
+  margin: 0; display: grid; place-items: center; max-height: var(--frame-h); overflow: hidden;
 }
 .lightbox__frame img {
-  display: block; max-width: 100%; max-height: min(60dvh, 560px); width: auto; height: auto;
+  display: block; max-width: 100%; max-height: var(--frame-h); width: auto; height: auto;
   border-radius: 14px; border: 1px solid rgba(236, 230, 218, 0.1); object-fit: contain;
+  transition: opacity 0.3s ease, filter 0.3s ease;
 }
+/* Loading states (set in main.js): empty → nothing to show yet; loading → previous piece dimmed while
+   the next arrives; preview → tile copy shown while the full-size photo loads; failed → message. */
+.lightbox__frame:is([data-state='empty'], [data-state='failed']) {
+  height: var(--frame-h); aspect-ratio: var(--ar, 4 / 5); max-width: 100%;
+  border-radius: 14px; background: var(--ink-2);
+}
+.lightbox__frame:is([data-state='empty'], [data-state='failed'])::before {
+  content: ''; position: absolute; inset: -20px; z-index: -1;
+  background: var(--lqip, none) center / cover no-repeat; filter: blur(16px); opacity: 0.7;
+}
+.lightbox__frame:is([data-state='empty'], [data-state='failed']) img { display: none; }
+.lightbox__frame[data-state='loading'] img { opacity: 0.35; filter: blur(6px) grayscale(0.4); transition-delay: 0.12s; }
+.lightbox__loader {
+  position: absolute; left: 50%; top: 50%; width: 44px; height: 44px; margin: -22px 0 0 -22px; border-radius: 50%;
+  border: 2px solid rgba(201, 163, 91, 0.22); border-top-color: var(--gold);
+  opacity: 0; pointer-events: none; transition: opacity 0.25s ease;
+  animation: spin 0.9s linear infinite; animation-play-state: paused;
+}
+.lightbox__frame:is([data-state='empty'], [data-state='loading'], [data-state='preview']) .lightbox__loader {
+  opacity: 1; animation-play-state: running; transition-delay: 0.12s;
+}
+.lightbox__frame[data-state='preview'] .lightbox__loader {
+  left: auto; top: auto; right: 12px; bottom: 12px; width: 20px; height: 20px; margin: 0;
+  background: rgba(11, 10, 9, 0.55); transition-delay: 0.4s;
+}
+.lightbox__failed {
+  display: none; position: absolute; inset: auto 16px 50%; transform: translateY(50%);
+  text-align: center; font-size: 13px; color: var(--bone);
+}
+.lightbox__frame[data-state='failed'] .lightbox__failed { display: block; }
+@keyframes spin { to { transform: rotate(360deg); } }
 .lightbox__nav {
   width: 44px; height: 44px; flex: none; display: grid; place-items: center; border-radius: 50%;
   border: 1px solid var(--line); background: rgba(11, 10, 9, 0.72); color: var(--bone);
@@ -802,11 +836,36 @@ body::before { content: ''; position: fixed; inset: 0; background: var(--ink) ur
   .lightbox__nav { position: absolute; top: 50%; transform: translateY(-50%); z-index: 2; background: rgba(11, 10, 9, 0.82); }
   .lightbox__nav--prev { left: 10px; }
   .lightbox__nav--next { right: 10px; }
-  .lightbox__frame, .lightbox__frame img { max-height: 46dvh; }
+  .lightbox__frame { --frame-h: 46dvh; }
   .lightbox__foot { padding: 12px 16px 16px; }
   .lightbox__actions { width: 100%; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
   .lightbox__actions .btn { --pad: 10px 10px; font-size: 11px; letter-spacing: 0.06em; text-align: center; }
 }
+
+/* ---------- image loading: blurred preview + shimmer until each photo arrives (main.js watchImage) ---------- */
+.js :is(.work__tile, .product-card__media)::before {
+  content: ''; position: absolute; inset: -16px; pointer-events: none;
+  background: var(--lqip, none) center / cover no-repeat; filter: blur(14px) saturate(1.1);
+}
+.js :is(.work__tile, .product-card__media).is-near:not(.is-loaded, .is-failed)::after {
+  content: ''; position: absolute; inset: 0; pointer-events: none;
+  background: linear-gradient(100deg, transparent 30%, rgba(236, 216, 170, 0.16) 50%, transparent 70%);
+  transform: translateX(-100%); animation: img-shimmer 1.6s cubic-bezier(0.4, 0, 0.2, 1) infinite;
+}
+.js :is(.work__tile, .product-card__media) img { opacity: 0; transition: opacity 0.6s var(--ease), transform 0.9s var(--ease); }
+.js :is(.work__tile, .product-card__media).is-loaded img { opacity: 1; }
+.js .is-instant img { transition: transform 0.9s var(--ease); }
+.js :is(.work__tile, .product-card__media).is-failed::after {
+  content: 'Image unavailable'; position: absolute; inset: auto 0 50%; transform: translateY(50%); pointer-events: none;
+  text-align: center; font-size: 11px; font-weight: 700; letter-spacing: 0.14em; text-transform: uppercase; color: var(--bone-dim);
+}
+.js :is(.work-peek, .picker__row) img:not(.is-loaded) { background: var(--ink-2); }
+.js :is(.work-peek, .picker__row) img.is-near:not(.is-loaded, .is-failed) {
+  background: linear-gradient(100deg, var(--ink-2) 30%, rgba(201, 163, 91, 0.18) 50%, var(--ink-2) 70%) 0 0 / 300% 100%;
+  animation: img-sheen 1.6s linear infinite;
+}
+@keyframes img-shimmer { to { transform: translateX(100%); } }
+@keyframes img-sheen { from { background-position: 100% 0; } to { background-position: 0 0; } }
 
 /* ---------- studio supplies store ---------- */
 .store {

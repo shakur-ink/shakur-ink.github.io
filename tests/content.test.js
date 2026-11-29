@@ -82,7 +82,7 @@ test('artist portfolios show the first six grid posts with local images and sour
   }
   assert.equal((shakur.match(/<figure class="work__tile"/g) || []).length, 6);
   // Tiles take each piece's posted proportions instead of a square crop.
-  assert.ok(shakur.includes('<figure class="work__tile" style="--ar: 1339 / 1440">'));
+  assert.match(shakur, /<figure class="work__tile" style="--ar: 1339 \/ 1440; --lqip: url\(data:image\/webp;base64,[\w+/=]+\)">/);
   assert.ok(shakur.includes('width="1339" height="1440" alt="'));
   for (const [id, handle] of [
     ['kabro', 'kabro_ink'], ['toon', 'Toon.Ink_Ke'], ['braxy', 'Braxxy_tattoos'],

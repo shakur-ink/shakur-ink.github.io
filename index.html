@@ -228,8 +228,10 @@
         </header>
         <div class="lightbox__stage" id="lightboxStage">
           <button type="button" class="lightbox__nav lightbox__nav--prev" data-lightbox-step="-1" aria-label="Previous piece">‹</button>
-          <figure class="lightbox__frame">
-            <img id="lightboxImg" src="" alt="" />
+          <figure class="lightbox__frame" id="lightboxFrame" data-state="empty">
+            <img id="lightboxImg" alt="" />
+            <span class="lightbox__loader" aria-hidden="true"></span>
+            <p class="lightbox__failed">This piece didn’t load. View it on Instagram below.</p>
           </figure>
           <button type="button" class="lightbox__nav lightbox__nav--next" data-lightbox-step="1" aria-label="Next piece">›</button>
         </div>

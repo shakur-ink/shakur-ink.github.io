@@ -1,4 +1,5 @@
 import { ARTISTS, FAQ, PRIVATE, SHOP, STORE } from './config.js';
+import placeholders from './placeholders.json' with { type: 'json' };
 
 export const esc = (value) => String(value).replace(/[&<>"']/g, (c) => ({
   '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;',
@@ -92,7 +93,13 @@ const workImage = (work, alt = work.alt) => {
   const srcset = scale < 1 ? ` srcset="${esc(workThumb(work))} ${Math.round(w * scale)}w, ${esc(work.src)} ${w}w" sizes="(max-width: 820px) 80vw, 30vw"` : '';
   return `<img src="${esc(workThumb(work))}"${srcset} width="${w}" height="${h}" alt="${esc(alt)}" loading="lazy" decoding="async">`;
 };
-const workTile = (a, work) => `<figure class="work__tile"${work.size ? ` style="--ar: ${work.size[0]} / ${work.size[1]}"` : ''}><a href="${esc(postURL(a, work))}" target="_blank" rel="noopener noreferrer">
+// Blurred 16px preview painted under an image until it arrives (see scripts/placeholders.py).
+const lqip = (src) => placeholders[src] ? `--lqip: url(${placeholders[src]})` : '';
+const styleAttr = (...rules) => {
+  const css = rules.filter(Boolean).join('; ');
+  return css ? ` style="${esc(css)}"` : '';
+};
+const workTile = (a, work) => `<figure class="work__tile"${styleAttr(work.size && `--ar: ${work.size[0]} / ${work.size[1]}`, lqip(work.src))}><a href="${esc(postURL(a, work))}" target="_blank" rel="noopener noreferrer">
   ${workImage(work)}
   <span class="sr-only">, Instagram post from ${esc(work.posted)}, opens in a new tab</span>
   <figcaption aria-hidden="true"><span>${esc(work.posted)}</span><i>View post ↗</i></figcaption></a></figure>`;
@@ -196,7 +203,7 @@ export function renderContent() {
     </section>`,
     storeFilters: STORE.categories.map((c, i) => `<button type="button" class="store-filter" data-store-filter="${esc(c.id)}" aria-pressed="${i === 0 ? 'true' : 'false'}">${esc(c.label)}</button>`).join(''),
     storeCards: `${STORE.products.map((p) => `<article class="product-card" data-product="${esc(p.id)}" data-category="${esc(p.category)}">
-      <div class="product-card__media">
+      <div class="product-card__media"${styleAttr(lqip(p.src))}>
         <img src="${esc(p.src)}" alt="${esc(p.alt)}" loading="lazy" decoding="async" />
         <span class="product-card__pack">${esc(p.pack)}</span>
       </div>
