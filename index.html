@@ -50,9 +50,9 @@
       <button class="nav__toggle" type="button" aria-expanded="false" aria-controls="sectionLinks" hidden>Menu</button>
       <nav class="nav__links" id="sectionLinks" aria-label="Main">
         <a href="#artists">Artists</a>
+        <a href="#explore">Explore</a>
         <a href="#portfolios">Portfolios</a>
         <a href="#store">Store</a>
-        <a href="#explore">Explore</a>
         <a href="#process">Process</a>
         <a href="#faq">FAQ</a>
         <a href="#location">Visit</a>
@@ -80,7 +80,7 @@
             <div class="hero__copy">
               <p class="kicker">Tattoo studio · Nairobi</p>
               <h1 class="hero__title"><span>Ink that</span><span>outlives</span><span class="gold">the moment.</span></h1>
-              <p class="hero__sub">Four artists. Four stations. One floor under the chandelier. Scroll to walk the studio and pick who puts your story on skin.</p>
+              <p class="hero__sub">Four artists. One floor under the chandelier. Explore the studio, find your artist and start a conversation.</p>
               <div class="hero__cta">
                 <a class="btn btn--gold" href="{{wa}}" data-book>Book a session</a>
                 <a class="btn btn--ghost" href="#artists">Meet the artists</a>
@@ -101,7 +101,7 @@
           <div class="panel panel--lounge">
             <p class="kicker">The floor</p>
             <h2>Sit down. Talk it through.</h2>
-            <p>Every piece starts on the couch, not the chair. Bring a reference, a memory or nothing at all — we sketch it with you before a needle moves.</p>
+            <p>Bring a reference, a memory or a first idea. Talk it through with your artist and shape a piece that feels like you.</p>
           </div>
         </section>
 
@@ -113,7 +113,7 @@
           <div class="panel panel--explore">
             <p class="kicker">Look around</p>
             <h2>Walk the floor yourself.</h2>
-            <p>Drag to look around the studio. Tap a glowing station to see the artist and book.</p>
+            <p>Drag to look around. Tap an artist’s glowing station to start a WhatsApp chat.</p>
             <div class="look-chips" aria-label="Look towards a studio feature"><!--@chips--></div>
             <p class="explore-cue" id="exploreCue" aria-hidden="true"><span class="explore-cue__dot"></span><span class="explore-cue__text">Drag the room · 360°</span></p>
           </div>
@@ -128,7 +128,7 @@
         <div class="portfolios__intro">
           <p class="kicker">Artist portfolios</p>
           <h2 id="portfolioTitle">See the <span class="gold">work.</span></h2>
-          <p>Recent pieces from each artist’s Instagram. Pick an artist, open any post, then book the hand you trust.</p>
+          <p>Selected pieces from each artist. Open a piece for a closer look, then talk to the artist about your own.</p>
         </div>
         <div class="work-tabs" id="workTabs" aria-label="Choose an artist" hidden><!--@workTabs--></div>
         <div class="work-panels"><!--@portfolios--></div>
@@ -139,7 +139,7 @@
           <div class="store__intro">
             <p class="kicker">Studio supplies · Direct from Shakur</p>
             <h2 id="storeTitle">Stock your <span class="gold">station.</span></h2>
-            <p>Inks, cartridges, disposable tips and piercing jewellery kept in the cabinet next to Braxy. Build a supply list and send it straight to Shakur on WhatsApp for pricing, stock and Nairobi pickup or delivery.</p>
+            <p>Inks, cartridges, tips and piercing jewellery. Add what you need to a list, then ask Shakur for stock and prices on WhatsApp. Arrange studio pickup or Nairobi delivery in the chat.</p>
           </div>
           <div class="store__meta">
             <p class="store__badge">Bulk &amp; artist restocks welcome</p>
@@ -162,7 +162,7 @@
           <path id="needleLine" d="M0 20 C 160 0, 340 40, 500 20 S 840 0, 1000 20" />
         </svg>
         <ol class="process__steps">
-          <li><span>01</span><h3>Message</h3><p>Send your idea, size and placement on WhatsApp. Attach references.</p></li>
+          <li><span>01</span><h3>Say hello</h3><p>Choose your artist and start a WhatsApp chat. You don’t need every detail figured out.</p></li>
           <li><span>02</span><h3>Consult</h3><p>Discuss the design, price, availability and any deposit terms with your artist.</p></li>
           <li><span>03</span><h3>Ink</h3><p>Review the stencil and placement together. Ask your artist about preparation and the session.</p></li>
           <li><span>04</span><h3>Heal</h3><p>Follow your artist's aftercare guidance. Ask about follow-ups and touch-ups.</p></li>
@@ -180,6 +180,7 @@
         <div class="cta__card">
           <p class="kicker">Ready when you are</p>
           <h2>Your skin.<br /><span class="gold">Our floor.</span></h2>
+          <p class="cta__note">Start with a hello. Work out the details with your artist.</p>
           <a class="btn btn--gold btn--xl" href="{{wa}}" data-book>Book on WhatsApp</a>
         </div>
       </section>
@@ -187,54 +188,19 @@
 
     <footer class="footer"><!--@footer--></footer>
 
-    <dialog class="booking" id="booking" aria-labelledby="bookingTitle" data-lenis-prevent>
-      <form class="booking__form" id="bookingForm" novalidate>
+    <dialog class="booking picker" id="booking" aria-labelledby="pickerTitle" aria-describedby="pickerLede" data-lenis-prevent>
+      <div class="picker__wrap">
         <div class="booking__head">
           <div>
-            <p class="kicker">Book a session</p>
-            <h2 id="bookingTitle">Tell us about your piece</h2>
+            <p class="kicker" id="pickerKicker">Book on WhatsApp</p>
+            <h2 id="pickerTitle">Who should ink you?</h2>
           </div>
           <button type="button" class="booking__close" data-close aria-label="Close">×</button>
         </div>
-
-        <fieldset class="artist-pick" id="artistPick">
-          <legend>Who should receive your enquiry?</legend>
-          <!--@artistPick-->
-        </fieldset>
-
-        <div class="grid2">
-          <label>Your name<input name="name" required autocomplete="name" placeholder="Wanjiru" /></label>
-          <label>Preferred date<input name="date" type="date" id="dateInput" /></label>
-        </div>
-        <div class="grid2">
-          <label>Style
-            <select name="style">
-              <option>Not sure yet</option><option>Fine line</option><option>Black &amp; grey realism</option>
-              <option>Blackwork / geometric</option><option>Illustrative / cartoon</option><option>Lettering</option><option>Cover-up</option>
-            </select>
-          </label>
-          <label>Size
-            <select name="size">
-              <option>Tiny (under 5 cm)</option><option>Small (5–10 cm)</option><option selected>Medium (10–20 cm)</option>
-              <option>Large (20 cm+)</option><option>Sleeve / back piece</option>
-            </select>
-          </label>
-        </div>
-        <label>Placement<input name="placement" placeholder="Forearm, ribs, back of the neck…" /></label>
-        <label>Your idea<textarea name="idea" rows="3" required placeholder="What should it show? What does it mean to you?"></textarea></label>
-        <label class="check"><input type="checkbox" name="first" /> This is my first tattoo</label>
-        <label class="check"><input type="checkbox" name="adult" required /> I'm 18 or older</label>
-        <p class="booking__recipient" id="bookingRecipient" aria-live="polite"></p>
-        <p class="booking__error" id="bookingError" role="alert"></p>
-        <button class="btn btn--gold btn--block" type="submit">Continue on WhatsApp</button>
-        <p class="booking__note">WhatsApp opens a chat with your selection. Attach reference photos there before sending.</p>
-      </form>
-      <div class="booking__done" id="bookingDone" hidden>
-        <p class="kicker">Your enquiry is ready</p>
-        <h2 id="bookingDoneTitle" tabindex="-1">One more step.</h2>
-        <p>Send the message in WhatsApp to reach the studio. Your appointment is only confirmed once your artist replies.</p>
-        <a class="btn btn--gold" id="waLink" href="{{wa}}" target="_blank" rel="noopener noreferrer">Open WhatsApp again ↗</a>
-        <button class="btn btn--ghost" type="button" data-close>Done</button>
+        <p class="picker__lede" id="pickerLede">Choose an artist and send a hello on WhatsApp. Talk through your idea, timing and price from there.</p>
+        <ul class="picker__list" data-picker="book"><!--@pickerBook--></ul>
+        <ul class="picker__list" data-picker="private" hidden><!--@pickerPrivate--></ul>
+        <p class="booking__note picker__note">18+ only. Your artist confirms the design, price, date and any deposit on WhatsApp. Open <!--@hoursShort-->.</p>
       </div>
     </dialog>
 
@@ -263,7 +229,7 @@
             <time id="lightboxDate"></time>
           </div>
           <div class="lightbox__actions">
-            <button type="button" class="btn btn--gold" id="lightboxBook">Book a similar piece</button>
+            <a class="btn btn--gold" id="lightboxBook" href="#contact" target="_blank" rel="noopener noreferrer">Book something similar ↗</a>
             <a class="btn btn--ghost" id="lightboxIg" href="#" target="_blank" rel="noopener noreferrer">View on Instagram ↗</a>
           </div>
         </footer>
@@ -283,75 +249,25 @@
         <div class="booking__head">
           <div>
             <p class="kicker">Studio supplies · Direct to Shakur</p>
-            <h2 id="storeDialogTitle">Your supply enquiry</h2>
+            <h2 id="storeDialogTitle">Your supply list</h2>
           </div>
-          <button type="button" class="booking__close" data-store-close aria-label="Close supply enquiry">×</button>
+          <button type="button" class="booking__close" data-store-close aria-label="Close supply list">×</button>
         </div>
 
         <div class="store-bag" id="storeBagList" aria-live="polite"></div>
 
         <fieldset class="store-fulfil">
           <legend>Pickup or delivery?</legend>
-          <label class="pill"><input type="radio" name="fulfilment" value="pickup" checked /><span><b>Studio pickup</b><small>Collect in Nairobi</small></span></label>
-          <label class="pill"><input type="radio" name="fulfilment" value="delivery" /><span><b>Nairobi delivery</b><small>Arrange rider with Shakur</small></span></label>
+          <label class="pill"><input type="radio" name="fulfilment" value="pickup" checked /><span><b>Studio pickup</b><small>Moi Avenue, Nairobi</small></span></label>
+          <label class="pill"><input type="radio" name="fulfilment" value="delivery" /><span><b>Delivery</b><small>Rider within Nairobi</small></span></label>
         </fieldset>
 
-        <div class="grid2">
-          <label>Your name<input name="name" required autocomplete="name" placeholder="Wanjiru" /></label>
-          <label>Studio / Artist (optional)<input name="studio" placeholder="Independent or studio name" /></label>
-        </div>
-        <label>Extra items or notes (optional)<textarea name="notes" rows="3" placeholder="Need other needle sizes, machines, aftercare or bulk pricing?"></textarea></label>
-        <p class="booking__recipient is-ready">Direct WhatsApp enquiry · Shakur (+254 113 877 883)</p>
+        <label>Anything else? (optional)<textarea name="notes" rows="2" placeholder="Other needle sizes, machines, aftercare, bulk pricing…"></textarea></label>
         <p class="booking__error" id="storeError" role="alert"></p>
-        <button class="btn btn--gold btn--block" type="submit">Send supply list on WhatsApp</button>
-        <p class="booking__note">Shakur confirms availability, current prices and pickup/delivery details on WhatsApp.</p>
+        <a class="btn btn--gold btn--block" id="storeSend" href="{{storeWa}}" target="_blank" rel="noopener noreferrer">Send list to Shakur on WhatsApp</a>
+        <p class="store-sent" id="storeSent" role="status" hidden>Tap send in WhatsApp to reach Shakur. If WhatsApp didn’t open, use the link above to try again. Your list is still here.</p>
+        <p class="booking__note">Shakur confirms stock, prices and pickup or delivery on WhatsApp.</p>
       </form>
-      <div class="booking__done" id="storeDone" hidden>
-        <p class="kicker">Supply enquiry ready</p>
-        <h2 id="storeDoneTitle" tabindex="-1">One more step.</h2>
-        <p>Send the pre-filled supply list in WhatsApp to reach Shakur directly. Stock and pricing are confirmed once Shakur replies.</p>
-        <a class="btn btn--gold" id="storeWaLink" href="{{storeWa}}" target="_blank" rel="noopener noreferrer">Open WhatsApp again ↗</a>
-        <button class="btn btn--ghost" type="button" data-store-close>Done</button>
-      </div>
-    </dialog>
-
-    <dialog class="booking private-dialog" id="privateDialog" aria-labelledby="privateDialogTitle" data-lenis-prevent>
-      <form class="booking__form" id="privateForm" novalidate>
-        <div class="booking__head">
-          <div>
-            <p class="kicker">Behind the curtain</p>
-            <h2 id="privateDialogTitle">Request a private session</h2>
-          </div>
-          <button type="button" class="booking__close" data-private-close aria-label="Close private session request">×</button>
-        </div>
-
-        <fieldset class="artist-pick private-pick" id="privatePick">
-          <legend>Who should receive your request?</legend>
-          <!--@privateArtists-->
-        </fieldset>
-
-        <div class="grid2">
-          <label>Your name<input name="name" required autocomplete="name" placeholder="Wanjiru" /></label>
-          <label>Preferred date<input name="date" type="date" /></label>
-        </div>
-        <fieldset class="private-needs">
-          <legend>What would make it comfortable? <span>(optional)</span></legend>
-          <div class="private-needs__chips"><!--@privateNeeds--></div>
-        </fieldset>
-        <label>Anything your artist should know? (optional)<textarea name="notes" rows="3" placeholder="Placement, size, timing — share only what you’re comfortable with."></textarea></label>
-        <label class="check"><input type="checkbox" name="adult" required /> I'm 18 or older</label>
-        <p class="booking__recipient is-ready" id="privateRecipient" aria-live="polite"></p>
-        <p class="booking__error" id="privateError" role="alert"></p>
-        <button class="btn btn--gold btn--block" type="submit">Continue privately on WhatsApp</button>
-        <p class="booking__note">This site doesn’t store your details. Your artist confirms privacy arrangements, availability and pricing on WhatsApp.</p>
-      </form>
-      <div class="booking__done" id="privateDone" hidden>
-        <p class="kicker">Private request ready</p>
-        <h2 id="privateDoneTitle" tabindex="-1">One more step.</h2>
-        <p>Send the pre-filled message in WhatsApp. It goes straight to your chosen artist, who will confirm what’s possible.</p>
-        <a class="btn btn--gold" id="privateWaLink" href="{{privateWa}}" target="_blank" rel="noopener noreferrer">Open WhatsApp again ↗</a>
-        <button class="btn btn--ghost" type="button" data-private-close>Done</button>
-      </div>
     </dialog>
 
     <script type="module" src="/src/main.js"></script>

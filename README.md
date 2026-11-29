@@ -1,12 +1,15 @@
 # Shakur Ink — studio website
 
 An immersive, scroll-driven panorama tour with four artist stations, drag-to-look
-controls and a WhatsApp enquiry form. This is a spherical photo viewer, not a
+controls and one-tap WhatsApp booking. This is a spherical photo viewer, not a
 geometrically reconstructed room: it rotates the view without inventing parallax.
 
 On phones, **Menu** jumps to a section without walking every station. Tap a
 station’s work preview to land on that artist’s gallery, then swipe across the
-pieces. Booking keeps the close control in view while the form scrolls.
+pieces. Booking keeps the close control in view on small screens.
+Gallery previews and enquiry sheets use short, consistent entrances; reduced
+motion removes their delays. Supply quantity controls keep keyboard focus while
+editing or removing items and have 44px touch targets.
 
 ```bash
 npm install
@@ -23,14 +26,26 @@ End-to-end tests intercept WhatsApp destinations locally: they never send a mess
 
 Edit `src/config.js`:
 - Each `ARTISTS` entry has its own WhatsApp/phone number (international digits only)
-  and Instagram handle. Bookings go to the artist selected at submission time.
-  Leave `SHOP.whatsapp` empty unless there is a separate studio inbox for “Any artist.”
+  and Instagram handle. Every **Book** button opens that artist's WhatsApp with a
+  friendly pre-written opener that asks whether they're taking bookings and what
+  the next step is, so the artist has an easy reply — there is no form
+  to fill in. General **Book a session** buttons open a one-tap artist picker,
+  because there is no shared studio inbox; leave `SHOP.whatsapp` empty unless one
+  exists. **Book something similar** in the portfolio lightbox sends the piece's
+  Instagram link as the reference.
 - The **Visit** section (`#location`) shows Commonwealth House, Moi Avenue,
   Nairobi, 4th floor, Room 403. `SHOP.address`, `SHOP.geo` and `SHOP.maps` supply
   the address, lazy-loaded map, directions, footer and local-business metadata.
   The address and links work without JavaScript or the map embed.
-- Confirm opening hours and the public site URL. The public URL makes
-  canonical and social-image URLs absolute.
+- Opening hours are Monday – Saturday, 8:00 am – 6:00 pm (`SHOP.hours`,
+  `SHOP.hoursShort` and `SHOP.openingHours` for local-business data). Confirm the
+  public site URL. `SHOP.url` (currently `https://shakur-ink.github.io/`) makes
+  canonical and social-image URLs absolute. When a custom domain is bought, update
+  it and add `public/CNAME`.
+- Hosting: `.github/workflows/pages.yml` tests, builds and deploys `dist` to
+  GitHub Pages on every push to `main`. The site is served from the root of the
+  `shakur-ink` GitHub account (repo `shakur-ink.github.io`), so asset paths stay
+  root-relative.
 - Confirm all artist specialities, bios and station positions with the studio.
   The current artist copy is draft content, not a verified portfolio.
 - “See the work” displays the first six posts from each artist's public
@@ -47,7 +62,11 @@ Edit `src/config.js`:
   hotspot and Explore chip, and the `#store` catalog. Product photos live under
   `public/media/store/`. Add new categories or product entries to `STORE` and
   rebuild; all supply-list and single-item WhatsApp enquiries route straight to
-  Shakur (`STORE.ownerId`).
+  Shakur (`STORE.ownerId`). The supply list needs no name or contact details:
+  review quantities, pick pickup or delivery, add an optional note, and **Send
+  list to Shakur on WhatsApp** opens the pre-written order. Notes are included
+  as written. The list stays on the page if the handoff fails; nothing is sent
+  until the visitor presses Send in WhatsApp.
 - **Private suite (`PRIVATE` in `src/config.js`):** chapter 05 (`#private-stop`)
   between Braxy and Supplies. Scrolling into it draws a black pleated curtain
   along a ceiling track around Shakur's and Braxy's stations, then reopens it
@@ -58,16 +77,15 @@ Edit `src/config.js`:
   `src/main.js`. The curtain, rod, glider hooks and the two ring lights glowing
   through the fabric are drawn in the panorama shader, so there is no extra
   download and both Day and Night modes keep working. **Request a private
-  session** opens a sheet that goes straight to the chosen artist's WhatsApp
-  (`PRIVATE.artists`), with optional privacy needs (`PRIVATE.needs`). The copy
+  session** opens a one-tap picker for the chosen artist's WhatsApp
+  (`PRIVATE.artists`) with a discreet pre-written message. The copy
   only invites visitors to ask about privacy arrangements; confirm what each
   artist actually offers before publishing.
 - Review the FAQ, age requirement and session copy with the studio. No price,
   deposit amount, hygiene certification or free touch-up promise is invented.
 
-Booking is an **enquiry**, not an appointment reservation or payment. Details stay
-in the browser until the visitor opens WhatsApp and sends the message. The page
-does not save booking details to a server.
+Booking is an **enquiry**, not an appointment reservation or payment. The visitor
+writes and sends the message in WhatsApp; the page collects and stores nothing.
 
 `src/content.js` renders artists, FAQs, navigation and metadata into HTML at build
 time. Rebuild after changing config. Without JavaScript, visitors can still read
@@ -141,7 +159,7 @@ lounge and station frames plus `public/media/og.jpg`. `STUDIO_URL` can override
 the default `http://127.0.0.1:5173`. The development-only `window.__studio.shot()`
 hook freezes motion and hides overlays for captures; it is absent in production.
 
-The tests cover validation, local dates, navigation, canvas drag, hotspot
-selection, the private-suite curtain and request sheet, intercepted WhatsApp handoff, no-JavaScript and reduced-motion modes,
+The tests cover pre-written WhatsApp messages, opening hours, navigation, canvas drag,
+hotspot booking, the private-suite curtain and picker, intercepted WhatsApp handoff, no-JavaScript and reduced-motion modes,
 texture failures, WebGL restoration, and synthetic video/audio. A phone viewport
 in Chromium does not replace final testing on a physical iPhone/Safari.

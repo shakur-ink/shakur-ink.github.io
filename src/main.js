@@ -3,7 +3,7 @@ import gsap from 'gsap';
 import { ScrollTrigger } from 'gsap/ScrollTrigger';
 import Lenis from 'lenis';
 import { FILM, AUDIO, PANORAMA, ARTISTS, STORE, PRIVATE } from './config.js';
-import { bookingConfigured, bookingMessage, bookingNumber, esc, localDate, privateArtists, privateMessage, privateNumber, storeMessage, storeNumber, validateBooking, validatePrivate, validateStoreEnquiry, waLink } from './content.js';
+import { bookingConfigured, bookingLink, esc, productAskMessage, storeMessage, storeNumber, validateStoreEnquiry, waLink, workLink } from './content.js';
 
 gsap.registerPlugin(ScrollTrigger);
 ScrollTrigger.config({ ignoreMobileResize: true });
@@ -87,7 +87,7 @@ const shots = {
     return { lon: h.lon + (mobile() ? 0 : -16), lat: h.lat + (mobile() ? -8 : 4), fov: mobile() ? 66 : 56, ambient: .52, spotLon: h.lon, spotLat: h.lat + 4, spotSize: .48 };
   },
   private: () => ({ lon: mobile() ? 253 : 266, lat: mobile() ? -2 : 8, fov: mobile() ? 82 : 64, ambient: .5, spotLon: 258, spotLat: 0, spotSize: .8 }),
-  explore: () => ({ lon: mobile() ? 225 : 205, lat: mobile() ? -18 : -2, fov: mobile() ? 82 : 76, ambient: .9, spotLon: 205, spotLat: 0, spotSize: 1.4 }),
+  explore: () => ({ lon: mobile() ? 225 : 205, lat: mobile() ? -28 : -2, fov: mobile() ? 82 : 76, ambient: .9, spotLon: 205, spotLat: 0, spotSize: 1.4 }),
 };
 const cam = { ...shots.hero() };
 const shotFor = (el) => shots[el.dataset.shot](Number(el.dataset.index));
@@ -165,9 +165,9 @@ function setupScroll() {
     gsap.to(line, { strokeDashoffset: 0, ease: 'none', scrollTrigger: {
       trigger: '.process', start: 'top 70%', end: 'bottom 70%', scrub: true,
     } });
-    gsap.from('.process__steps li', { y: 40, opacity: 0, stagger: .12, duration: .8,
+    gsap.from('.process__steps li', { y: 24, opacity: 0, stagger: .08, duration: .6, ease: 'power2.out', clearProps: 'transform,opacity',
       scrollTrigger: { trigger: '.process__steps', start: 'top 85%' } });
-    gsap.from('.cta h2, .cta .btn', { y: 40, opacity: 0, stagger: .12, duration: .8,
+    gsap.from('.cta__card', { y: 24, opacity: 0, duration: .6, ease: 'power2.out', clearProps: 'transform,opacity',
       scrollTrigger: { trigger: '.cta', start: 'top 85%' } });
   }
   body.classList.add('is-enhanced');
@@ -232,6 +232,11 @@ function navigate(hash, immediate = false) {
 
 const workTabs = $$('[data-work-tab]');
 const workPanel = (tab) => document.getElementById(tab.getAttribute('aria-controls'));
+$$('.portfolio-gallery a').forEach((link) => {
+  link.setAttribute('aria-haspopup', 'dialog');
+  $('.sr-only', link).textContent = ', open artwork preview';
+  $('figcaption i', link).textContent = 'View piece +';
+});
 function selectWork(id, focus = false) {
   const tab = workTabs.find((t) => t.dataset.workTab === id);
   if (!tab || !$('#portfolios').classList.contains('has-tabs')) return false;
@@ -389,6 +394,7 @@ async function setTheme(next, immediate = false) {
   theme = next === 'light' ? 'light' : 'dark';
   const request = ++themeRequest;
   syncThemeControl();
+  themeBtn?.removeAttribute('aria-busy');
   try { localStorage.setItem('shakur-theme', theme); } catch { /* private mode */ }
   const target = theme === 'dark' ? 1 : 0;
   if (theme === 'light' && !lightReady) {
@@ -431,7 +437,7 @@ document.addEventListener('keydown', (e) => {
 });
 if ('IntersectionObserver' in window) {
   const inView = new Set();
-  const sections = navLinks.map((link) => [link, navSection(link.hash)]);
+  const sections = navLinks.map((link) => [link, document.getElementById(link.hash.slice(1)) || navSection(link.hash)]);
   const observer = new IntersectionObserver((entries) => {
     for (const entry of entries) inView[entry.isIntersecting ? 'add' : 'delete'](entry.target.id);
     for (const [link, section] of sections) {
@@ -445,8 +451,6 @@ if ('IntersectionObserver' in window) {
 }
 
 const dialog = $('#booking');
-const form = $('#bookingForm');
-const recipientEl = $('#bookingRecipient');
 const lightbox = $('#lightbox');
 const stationHud = $('#stationHud');
 const stationHudLabel = $('#stationHudLabel');
@@ -459,36 +463,36 @@ let bookingScrollY = 0;
 let bookingActive = false;
 let backdropDown = false;
 let fallbackInert = [];
-const field = (name) => form.elements.namedItem(name);
-function updateBookingRecipient() {
-  if (!recipientEl) return;
-  const checked = [...field('artist')].find((r) => r.checked)?.value || '';
-  const artist = ARTISTS.find((a) => a.id === checked);
-  if (artist) {
-    recipientEl.textContent = `Direct WhatsApp enquiry · ${artist.name} (${artist.style})`;
-    recipientEl.classList.add('is-ready');
-  } else if (checked === 'any') {
-    recipientEl.textContent = 'Direct WhatsApp enquiry · Studio inbox (Any artist)';
-    recipientEl.classList.add('is-ready');
-  } else {
-    recipientEl.textContent = 'Select an artist above to route your WhatsApp enquiry.';
-    recipientEl.classList.remove('is-ready');
-  }
+const PICKER = {
+  book: {
+    kicker: 'Book on WhatsApp', title: 'Who should ink you?',
+    lede: 'Choose an artist and send a hello on WhatsApp. Talk through your idea, timing and price from there.',
+  },
+  private: {
+    kicker: 'Behind the curtain', title: 'Request a private session',
+    lede: 'Choose Shakur or Braxy to ask about privacy on WhatsApp. A message is ready for you to send.',
+  },
+};
+// Opens WhatsApp from the current tap so the hand-off keeps the user gesture.
+function openWhatsApp(url) {
+  if (!/^https:\/\/wa\.me\//.test(url)) { navigate('#contact'); return; }
+  const link = document.createElement('a');
+  link.href = url;
+  link.target = '_blank';
+  link.rel = 'noopener noreferrer';
+  body.append(link);
+  link.click();
+  link.remove();
 }
-function openBooking(id, opener = document.activeElement) {
+function openPicker(kind = 'book', opener = document.activeElement) {
+  const copy = PICKER[kind] || PICKER.book;
   bookingActive = true;
   returnFocus = opener;
   bookingScrollY = scrollY;
-  returnFocus?.focus({ preventScroll: true });
-  form.hidden = false;
-  $('#bookingDone').hidden = true;
-  dialog.setAttribute('aria-labelledby', 'bookingTitle');
-  const selected = ARTISTS.some((a) => a.id === id) ? id : bookingConfigured() ? 'any' : '';
-  for (const radio of field('artist')) radio.checked = radio.value === selected;
-  updateBookingRecipient();
-  field('date').min = localDate();
-  $('#bookingError').textContent = '';
-  $$('[aria-invalid]', form).forEach((el) => el.removeAttribute('aria-invalid'));
+  $('#pickerKicker').textContent = copy.kicker;
+  $('#pickerTitle').textContent = copy.title;
+  $('#pickerLede').textContent = copy.lede;
+  $$('[data-picker]', dialog).forEach((list) => { list.hidden = list.dataset.picker !== kind; });
   if (typeof dialog.showModal === 'function') dialog.showModal();
   else {
     dialog.setAttribute('open', '');
@@ -501,7 +505,7 @@ function openBooking(id, opener = document.activeElement) {
   document.documentElement.classList.add('dialog-open');
   lenis?.stop();
   renderStoreBag();
-  (mobile() ? $('.booking__close') : selected ? field('name') : field('artist')[0]).focus({ preventScroll: true });
+  (mobile() ? $('.booking__close', dialog) : $(`[data-picker="${kind}"] a`, dialog)).focus({ preventScroll: true });
 }
 function afterClose() {
   if (!bookingActive) return;
@@ -526,59 +530,19 @@ dialog.addEventListener('close', () => { if (!dialog.open) afterClose(); });
 dialog.addEventListener('cancel', (e) => { e.preventDefault(); closeBooking(); });
 dialog.addEventListener('pointerdown', (e) => { backdropDown = e.target === dialog; });
 dialog.addEventListener('click', (e) => {
-  if ((e.target === dialog && backdropDown) || e.target.closest('[data-close]')) closeBooking();
+  if ((e.target === dialog && backdropDown) || e.target.closest('[data-close]')) { closeBooking(); return; }
+  // The link opens WhatsApp natively; close the sheet once the tap has been handled.
+  if (e.target.closest('[data-picker-artist]')) setTimeout(closeBooking, 0);
 });
 dialog.addEventListener('keydown', (e) => {
   if (!dialog.classList.contains('fallback')) return;
   if (e.key === 'Escape') { e.preventDefault(); closeBooking(); }
   if (e.key === 'Tab') {
-    const controls = $$('a[href], button, input, select, textarea', dialog).filter((el) => el.offsetParent && !el.disabled);
+    const controls = $$('a[href], button', dialog).filter((el) => el.offsetParent && !el.disabled);
     const first = controls[0], last = controls.at(-1);
     if (e.shiftKey && document.activeElement === first) { e.preventDefault(); last.focus(); }
     else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus(); }
   }
-});
-form.addEventListener('input', (e) => e.target.removeAttribute('aria-invalid'));
-form.addEventListener('change', (e) => {
-  if (e.target.name === 'artist') updateBookingRecipient();
-});
-form.addEventListener('submit', (e) => {
-  e.preventDefault();
-  const data = Object.fromEntries(new FormData(form));
-  const invalid = validateBooking(data);
-  if (invalid) {
-    $('#bookingError').textContent = invalid.message;
-    const input = field(invalid.field);
-    input.setAttribute('aria-invalid', 'true');
-    input.setAttribute('aria-describedby', 'bookingError');
-    input.focus();
-    return;
-  }
-  if (!data.artist) {
-    $('#bookingError').textContent = 'Choose an artist to receive your enquiry.';
-    field('artist')[0].focus();
-    return;
-  }
-  const number = bookingNumber(data.artist);
-  if (!bookingConfigured(number)) {
-    $('#bookingError').textContent = 'This WhatsApp number is unavailable. No enquiry has been sent.';
-    return;
-  }
-  const url = waLink(bookingMessage(data), number);
-  $('#waLink').href = url;
-  // Synchronous link activation preserves the user gesture; the visible link handles blocked popups.
-  const link = document.createElement('a');
-  link.href = url;
-  link.target = '_blank';
-  link.rel = 'noopener noreferrer';
-  body.append(link);
-  link.click();
-  link.remove();
-  form.hidden = true;
-  $('#bookingDone').hidden = false;
-  dialog.setAttribute('aria-labelledby', 'bookingDoneTitle');
-  dialog.scrollTop = 0;
-  $('#bookingDoneTitle').focus();
 });
 
 let lbState = null;
@@ -602,7 +566,8 @@ function renderLightbox() {
   $('#lightboxDesc').textContent = work.alt;
   $('#lightboxDate').textContent = work.posted;
   $('#lightboxIg').href = `https://www.instagram.com/${encodeURIComponent(artist.instagram)}/p/${encodeURIComponent(work.post)}/`;
-  $('#lightboxBook').textContent = `Book with ${artist.name}`;
+  $('#lightboxBook').href = workLink(artist, work);
+  $('#lightboxBook').setAttribute('aria-label', `Book something similar with ${artist.name} on WhatsApp`);
 }
 function stepLightbox(delta) {
   if (!lbState) return;
@@ -661,12 +626,7 @@ if (lightbox) {
     }
     const step = e.target.closest('[data-lightbox-step]');
     if (step) { stepLightbox(Number(step.dataset.lightboxStep)); return; }
-    if (e.target.closest('#lightboxBook') && lbState) {
-      const targetArtist = lbState.artistId;
-      const opener = lbReturnFocus;
-      closeLightbox(false);
-      openBooking(targetArtist, opener);
-    }
+    if (e.target.closest('#lightboxBook')) setTimeout(closeLightbox, 0);
   });
   lightbox.addEventListener('keydown', (e) => {
     if (e.key === 'ArrowRight') { e.preventDefault(); stepLightbox(1); }
@@ -700,8 +660,9 @@ function renderStoreBag() {
   const total = totalStoreQty();
   const headCount = $('#storeHeadCount');
   if (headCount) headCount.textContent = String(total);
+  $('#storeOpenBag')?.classList.toggle('has-items', total > 0);
   if (storeBar) {
-    storeBar.hidden = total === 0 || storeActive || bookingActive || lbActive || privateActive;
+    storeBar.hidden = total === 0 || storeActive || bookingActive || lbActive;
     $('#storeBarCount').textContent = `${total} ${total === 1 ? 'item' : 'items'}`;
     const preview = storeBag.slice(0, 2).map((item) => {
       const p = STORE.products.find((x) => x.id === item.id);
@@ -709,27 +670,38 @@ function renderStoreBag() {
     }).join(' · ');
     $('#storeBarSummary').textContent = storeBag.length > 2 ? `${preview} +${storeBag.length - 2} more` : preview || `Ready to send to ${storeOwner}`;
   }
+  updateStoreSend();
   const listEl = $('#storeBagList');
   if (!listEl) return;
   if (!storeBag.length) {
-    listEl.innerHTML = `<p class="store-bag__empty">No items added yet. Describe what you need below—${esc(storeOwner)} can check stock and quote bulk or unlisted items.</p>`;
+    listEl.innerHTML = `<p class="store-bag__empty">Your list is empty. Add items from the shelf, or tell ${esc(storeOwner)} what you need below.</p>`;
     return;
   }
   listEl.innerHTML = storeBag.map((item, i) => {
     const p = STORE.products.find((x) => x.id === item.id);
     return `<div class="store-bag__row">
       <div class="store-bag__meta">
-        <b>${esc(p ? `${p.brand} — ${p.name}` : item.id)}</b>
-        ${item.variant ? `<small>${esc(item.variant)}</small>` : ''}
+        <b>${esc(p ? p.name : item.id)}</b>
+        <small>${esc([p?.brand, item.variant].filter(Boolean).join(' · '))}</small>
       </div>
       <div class="store-bag__ctrl">
-        <button type="button" data-bag-qty="${i}" data-delta="-1" aria-label="Decrease quantity">−</button>
-        <span class="store-bag__qty">${item.qty}</span>
-        <button type="button" data-bag-qty="${i}" data-delta="1" aria-label="Increase quantity">+</button>
-        <button type="button" data-bag-remove="${i}" aria-label="Remove item">×</button>
+        <button type="button" data-bag-qty="${i}" data-delta="-1" aria-label="${item.qty > 1 ? 'Decrease quantity of' : 'Remove'} ${esc(p ? p.name : item.id)}${item.variant ? ` (${esc(item.variant)})` : ''}">${item.qty > 1 ? '−' : '×'}</button>
+        <span class="store-bag__qty" aria-label="Quantity">${item.qty}</span>
+        <button type="button" data-bag-qty="${i}" data-delta="1" aria-label="Increase quantity of ${esc(p ? p.name : item.id)}${item.variant ? ` (${esc(item.variant)})` : ''}">+</button>
       </div>
     </div>`;
   }).join('');
+}
+
+function storeData() {
+  return storeForm ? Object.fromEntries(new FormData(storeForm)) : {};
+}
+// The send button is a real WhatsApp link that always carries the current list.
+function updateStoreSend() {
+  const send = $('#storeSend');
+  if (!send) return;
+  send.href = waLink(storeMessage(storeData(), storeBag), storeNumber());
+  $('#storeSent').hidden = true;
 }
 
 function addToStoreBag(productId, variant, triggerBtn) {
@@ -755,9 +727,6 @@ function openStoreDialog(opener = document.activeElement) {
   storeActive = true;
   storeReturnFocus = opener;
   storeScrollY = scrollY;
-  storeForm.hidden = false;
-  $('#storeDone').hidden = true;
-  storeDialog.setAttribute('aria-labelledby', 'storeDialogTitle');
   $('#storeError').textContent = '';
   $$('[aria-invalid]', storeForm).forEach((el) => el.removeAttribute('aria-invalid'));
   renderStoreBag();
@@ -772,7 +741,7 @@ function openStoreDialog(opener = document.activeElement) {
   storeDialog.scrollTop = 0;
   document.documentElement.classList.add('dialog-open');
   lenis?.stop();
-  (mobile() ? $('[data-store-close]', storeDialog) : storeField('name')).focus({ preventScroll: true });
+  (mobile() || !storeBag.length ? $('[data-store-close]', storeDialog) : $('#storeSend')).focus({ preventScroll: true });
 }
 function afterStoreClose() {
   if (!storeActive) return;
@@ -808,163 +777,39 @@ if (storeDialog) {
       item.qty += Number(qtyBtn.dataset.delta);
       if (item.qty <= 0) storeBag.splice(idx, 1);
       renderStoreBag();
+      const nextIndex = Math.min(idx, storeBag.length - 1);
+      const next = $(`[data-bag-qty="${nextIndex}"][data-delta="${qtyBtn.dataset.delta}"]`, storeDialog);
+      (next || $('[data-store-close]', storeDialog)).focus({ preventScroll: true });
       return;
-    }
-    const rmBtn = e.target.closest('[data-bag-remove]');
-    if (rmBtn) {
-      storeBag.splice(Number(rmBtn.dataset.bagRemove), 1);
-      renderStoreBag();
     }
   });
   storeDialog.addEventListener('keydown', (e) => {
     if (!storeDialog.classList.contains('fallback')) return;
     if (e.key === 'Escape') { e.preventDefault(); closeStoreDialog(); }
   });
-  storeForm.addEventListener('input', (e) => e.target.removeAttribute('aria-invalid'));
-  storeForm.addEventListener('submit', (e) => {
-    e.preventDefault();
-    const data = Object.fromEntries(new FormData(storeForm));
-    const invalid = validateStoreEnquiry(data, storeBag);
-    if (invalid) {
-      $('#storeError').textContent = invalid.message;
-      const input = storeField(invalid.field);
+  storeForm.addEventListener('input', (e) => {
+    e.target.removeAttribute('aria-invalid');
+    $('#storeError').textContent = '';
+    updateStoreSend();
+  });
+  storeForm.addEventListener('submit', (e) => { e.preventDefault(); $('#storeSend').click(); });
+  $('#storeSend').addEventListener('click', (e) => {
+    const invalid = validateStoreEnquiry(storeData(), storeBag);
+    if (invalid || !bookingConfigured(storeNumber())) {
+      e.preventDefault();
+      $('#storeError').textContent = invalid ? invalid.message : 'WhatsApp is unavailable right now. No enquiry has been sent.';
+      const input = storeField('notes');
       input.setAttribute('aria-invalid', 'true');
       input.setAttribute('aria-describedby', 'storeError');
       input.focus();
       return;
     }
-    const number = storeNumber();
-    if (!bookingConfigured(number)) {
-      $('#storeError').textContent = 'WhatsApp destination is unavailable right now.';
-      return;
-    }
-    const url = waLink(storeMessage(data, storeBag), number);
-    $('#storeWaLink').href = url;
-    const link = document.createElement('a');
-    link.href = url;
-    link.target = '_blank';
-    link.rel = 'noopener noreferrer';
-    body.append(link);
-    link.click();
-    link.remove();
-    storeForm.hidden = true;
-    $('#storeDone').hidden = false;
-    storeDialog.setAttribute('aria-labelledby', 'storeDoneTitle');
-    storeDialog.scrollTop = 0;
-    $('#storeDoneTitle').focus();
+    updateStoreSend();
+    setTimeout(() => { $('#storeSent').hidden = false; }, 0);
   });
 }
 
-const privateDialog = $('#privateDialog');
-const privateForm = $('#privateForm');
 const peekBtn = $('[data-curtain-peek]');
-let privateActive = false;
-let privateScrollY = 0;
-let privateReturnFocus = null;
-let privateBackdropDown = false;
-let privateInert = [];
-const privateField = (name) => privateForm?.elements.namedItem(name);
-function updatePrivateRecipient() {
-  const el = $('#privateRecipient');
-  if (!el || !privateForm) return;
-  const id = [...privateField('artist')].find((r) => r.checked)?.value;
-  const artist = privateArtists().find((a) => a.id === id);
-  el.textContent = artist ? `Straight to ${artist.name}’s WhatsApp · Station ${artist.station}` : 'Choose who should receive your request.';
-}
-function openPrivateDialog(id, opener = document.activeElement) {
-  if (!privateDialog) return;
-  privateActive = true;
-  privateReturnFocus = opener;
-  privateScrollY = scrollY;
-  privateForm.hidden = false;
-  $('#privateDone').hidden = true;
-  privateDialog.setAttribute('aria-labelledby', 'privateDialogTitle');
-  $('#privateError').textContent = '';
-  $$('[aria-invalid]', privateForm).forEach((el) => el.removeAttribute('aria-invalid'));
-  const radios = [...privateField('artist')];
-  if (radios.some((r) => r.value === id)) radios.forEach((r) => { r.checked = r.value === id; });
-  updatePrivateRecipient();
-  privateField('date').min = localDate();
-  if (typeof privateDialog.showModal === 'function') privateDialog.showModal();
-  else {
-    privateDialog.setAttribute('open', '');
-    privateDialog.classList.add('fallback');
-    privateDialog.setAttribute('aria-modal', 'true');
-    privateInert = [...body.children].filter((el) => el !== privateDialog).map((el) => [el, el.inert]);
-    privateInert.forEach(([el]) => { el.inert = true; });
-  }
-  privateDialog.scrollTop = 0;
-  document.documentElement.classList.add('dialog-open');
-  lenis?.stop();
-  renderStoreBag();
-  (mobile() ? $('[data-private-close]', privateDialog) : privateField('name')).focus({ preventScroll: true });
-}
-function afterPrivateClose() {
-  if (!privateActive) return;
-  privateActive = false;
-  document.documentElement.classList.remove('dialog-open');
-  privateInert.forEach(([el, inert]) => { el.inert = inert; });
-  privateInert = [];
-  lenis?.start();
-  renderStoreBag();
-  privateReturnFocus?.focus({ preventScroll: true });
-  if (lenis) lenis.scrollTo(privateScrollY, { immediate: true, force: true });
-  else scrollTo({ top: privateScrollY, behavior: 'instant' });
-}
-function closePrivateDialog() {
-  if (typeof privateDialog.close === 'function') privateDialog.close();
-  else privateDialog.removeAttribute('open');
-  afterPrivateClose();
-}
-if (privateDialog) {
-  privateDialog.addEventListener('close', () => { if (!privateDialog.open) afterPrivateClose(); });
-  privateDialog.addEventListener('cancel', (e) => { e.preventDefault(); closePrivateDialog(); });
-  privateDialog.addEventListener('pointerdown', (e) => { privateBackdropDown = e.target === privateDialog; });
-  privateDialog.addEventListener('click', (e) => {
-    if ((e.target === privateDialog && privateBackdropDown) || e.target.closest('[data-private-close]')) closePrivateDialog();
-  });
-  privateDialog.addEventListener('keydown', (e) => {
-    if (!privateDialog.classList.contains('fallback')) return;
-    if (e.key === 'Escape') { e.preventDefault(); closePrivateDialog(); }
-  });
-  privateForm.addEventListener('input', (e) => e.target.removeAttribute('aria-invalid'));
-  privateForm.addEventListener('change', (e) => { if (e.target.name === 'artist') updatePrivateRecipient(); });
-  privateForm.addEventListener('submit', (e) => {
-    e.preventDefault();
-    const formData = new FormData(privateForm);
-    const data = Object.fromEntries(formData);
-    const invalid = validatePrivate(data);
-    if (invalid) {
-      $('#privateError').textContent = invalid.message;
-      const input = invalid.field === 'artist' ? privateField('artist')[0] : privateField(invalid.field);
-      if (invalid.field !== 'artist') {
-        input.setAttribute('aria-invalid', 'true');
-        input.setAttribute('aria-describedby', 'privateError');
-      }
-      input.focus();
-      return;
-    }
-    const number = privateNumber(data.artist);
-    if (!bookingConfigured(number)) {
-      $('#privateError').textContent = 'This WhatsApp number is unavailable. No request has been sent.';
-      return;
-    }
-    const url = waLink(privateMessage(data, formData.getAll('needs')), number);
-    $('#privateWaLink').href = url;
-    const link = document.createElement('a');
-    link.href = url;
-    link.target = '_blank';
-    link.rel = 'noopener noreferrer';
-    body.append(link);
-    link.click();
-    link.remove();
-    privateForm.hidden = true;
-    $('#privateDone').hidden = false;
-    privateDialog.setAttribute('aria-labelledby', 'privateDoneTitle');
-    privateDialog.scrollTop = 0;
-    $('#privateDoneTitle').focus();
-  });
-}
 // "Peek inside" pulls the drawn curtain back while the visitor stays on the private stop.
 function setPeek(open) {
   if (!peekBtn) return;
@@ -995,7 +840,7 @@ document.addEventListener('click', (e) => {
       const ask = $('[data-ask-product]', card);
       if (product && ask) {
         ask.href = waLink(
-          `Hi ${storeOwner}! I'd like to ask about stock and pricing for: ${product.brand} — ${product.name} (${variantBtn.dataset.variant}).`,
+          productAskMessage(storeOwner, product, variantBtn.dataset.variant),
           storeNumber(),
         );
       }
@@ -1014,7 +859,7 @@ document.addEventListener('click', (e) => {
   const storeHot = e.target.closest('[data-store-hot]');
   if (storeHot) { e.preventDefault(); navigate('#store'); return; }
   const privateOpen = e.target.closest('[data-private-open], [data-private-hot]');
-  if (privateOpen && privateDialog) { e.preventDefault(); openPrivateDialog(privateOpen.dataset.privateOpen, privateOpen); return; }
+  if (privateOpen) { e.preventDefault(); openPicker('private', privateOpen); return; }
   if (e.target.closest('[data-curtain-peek]')) { setPeek(curtain.peek < .5); return; }
   const stepBtn = e.target.closest('[data-station-step]');
   if (stepBtn && (activeStation >= 0 || mode === 'store' || mode === 'private')) {
@@ -1036,8 +881,10 @@ document.addEventListener('click', (e) => {
       return;
     }
   }
-  const book = e.target.closest('[data-book], [data-hot]');
-  if (book) { e.preventDefault(); openBooking(book.dataset.book || book.dataset.hot, book); return; }
+  const hot = e.target.closest('[data-hot]');
+  if (hot) { openWhatsApp(bookingLink(hot.dataset.hot)); return; }
+  const book = e.target.closest('[data-book]');
+  if (book) { e.preventDefault(); openPicker('book', book); return; }
   const chip = e.target.closest('[data-look]');
   if (chip) {
     const target = targetShot();
@@ -1061,7 +908,7 @@ document.addEventListener('click', (e) => {
 });
 
 canvas.addEventListener('pointerdown', (e) => {
-  if (dialog.open || lightbox?.open || storeDialog?.open || privateDialog?.open || e.button !== 0) return;
+  if (dialog.open || lightbox?.open || storeDialog?.open || e.button !== 0) return;
   dragging = { x: e.clientX, y: e.clientY, lon: drag.targetLon, lat: drag.targetLat, type: e.pointerType, id: e.pointerId };
   canvas.setPointerCapture(e.pointerId);
   body.classList.add('is-dragging');
@@ -1617,7 +1464,7 @@ function projectHotspot(el, hot, show) {
   look.projected.copy(look.current).multiplyScalar(5).project(camera);
   const x = (look.projected.x * .5 + .5) * viewWidth;
   const y = (-look.projected.y * .5 + .5) * viewHeight;
-  const visible = show && !capture && !contextLost && !dialog.open && !lightbox?.open && !storeDialog?.open && !privateDialog?.open
+  const visible = show && !capture && !contextLost && !dialog.open && !lightbox?.open && !storeDialog?.open
     && !body.classList.contains('past-journey') && filmOpacity < .1
     && look.current.dot(look.forward) > .1 && x > 26 && x < viewWidth - 26 && y > 90 && y < innerHeight - 30;
   el.classList.toggle('is-on', visible);

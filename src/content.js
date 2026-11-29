@@ -14,42 +14,47 @@ export const waLink = (text = '', number = SHOP.whatsapp) => bookingConfigured(n
   ? `https://wa.me/${number}${text ? `?text=${encodeURIComponent(text)}` : ''}`
   : '#contact';
 
-export function localDate(date = new Date()) {
-  return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
-}
+const postURL = (a, work) => `https://www.instagram.com/${encodeURIComponent(a.instagram)}/p/${encodeURIComponent(work.post)}/`;
 
-const invalidDate = (date, today) => Boolean(date) && (!/^\d{4}-\d{2}-\d{2}$/.test(date)
-  || !Number.isFinite(new Date(`${date}T12:00`).getTime())
-  || localDate(new Date(`${date}T12:00`)) !== date || date < today);
-const displayDate = (date) => new Date(`${date}T12:00`).toLocaleDateString('en-KE', {
-  weekday: 'short', day: 'numeric', month: 'short', year: 'numeric',
-});
-
-export function validateBooking(data, today = localDate()) {
-  if (!data.name?.trim()) return { field: 'name', message: 'Please enter your name.' };
-  if (!data.idea?.trim()) return { field: 'idea', message: 'Please describe your tattoo idea.' };
-  if (invalidDate(data.date, today)) return { field: 'date', message: 'Choose today or a future date.' };
-  if (!data.adult) return { field: 'adult', message: 'You must be 18 or older to book.' };
-  return null;
-}
-
-export function bookingMessage(data) {
-  const artist = ARTISTS.find((a) => a.id === data.artist);
+// Pre-written WhatsApp messages read like a friendly first text and end with a question,
+// so the artist has an easy reply and the next step (sharing the idea, then a date and quote) is clear.
+export function bookingMessage(artist) {
   return [
-    `Hi ${SHOP.name}! I'd like to book a tattoo.`, '',
-    `Name: ${data.name.trim()}`, `Artist: ${artist?.name || 'Any artist'}`,
-    `Style: ${data.style}`, `Size: ${data.size}`,
-    data.placement?.trim() ? `Placement: ${data.placement.trim()}` : null,
-    data.date ? `Preferred date: ${displayDate(data.date)}` : null,
-    data.first ? 'First tattoo: yes' : null, '',
-    `Idea: ${data.idea.trim()}`, '', "(I'll attach reference photos here.)",
-  ].filter((line) => line !== null).join('\n');
+    `Hi ${artist.name}! I came across your work on the ${SHOP.name} website and I'd love to get a tattoo done by you.`, '',
+    "Are you taking new bookings? I'd like to share my idea and a reference photo with you — what's the best next step?",
+  ].join('\n');
 }
+export const bookingLink = (id) => {
+  const artist = ARTISTS.find((a) => a.id === id);
+  return artist ? waLink(bookingMessage(artist), artist.whatsapp) : '#contact';
+};
+
+export function workMessage(artist, work) {
+  return [
+    `Hi ${artist.name}! I saw this piece of yours on the ${SHOP.name} website and I'd love something in a similar style:`,
+    postURL(artist, work), '',
+    "Could we chat about how it would work for me? I can tell you the placement and size I have in mind.",
+  ].join('\n');
+}
+export const workLink = (artist, work) => waLink(workMessage(artist, work), artist.whatsapp);
+
+export function privateMessage(artist) {
+  return [
+    `Hi ${artist.name}! I'm interested in a private session at ${SHOP.name}.`, '',
+    "Could we have a quick chat about what's possible and find a time that works for you?",
+  ].join('\n');
+}
+export const privateLink = (id) => {
+  const artist = privateArtists().find((a) => a.id === id);
+  return artist ? waLink(privateMessage(artist), artist.whatsapp) : '#contact';
+};
+
+export const productAskMessage = (owner, p, variant) =>
+  `Hi ${owner}! Do you have the ${p.brand} ${p.name}${variant ? ` (${variant})` : ''} in stock? Could you let me know the price?`;
 
 export function validateStoreEnquiry(data, items = []) {
-  if (!data.name?.trim()) return { field: 'name', message: 'Please enter your name.' };
   if (!items.length && !data.notes?.trim()) {
-    return { field: 'notes', message: 'Add at least one item or describe what you are looking for.' };
+    return { field: 'notes', message: 'Add an item or tell Shakur what you’re looking for.' };
   }
   return null;
 }
@@ -61,46 +66,23 @@ export function storeMessage(data, items = []) {
     const label = product ? `${product.brand} — ${product.name}` : item.name || item.id;
     return `• ${item.qty}× ${label}${item.variant ? ` (${item.variant})` : ''}`;
   });
+  const notes = data.notes?.trim();
+  const delivery = data.fulfilment === 'delivery';
   return [
-    `Hi ${owner}! I'd like to enquire about studio supplies from ${SHOP.name}:`, '',
-    ...(list.length ? list : ['• Custom / unlisted supply request']), '',
-    `Name: ${data.name.trim()}`,
-    data.studio?.trim() ? `Studio / Artist: ${data.studio.trim()}` : null,
-    `Fulfilment: ${data.fulfilment === 'delivery' ? 'Nairobi delivery' : 'Studio pickup (Nairobi)'}`,
-    data.notes?.trim() ? `Notes: ${data.notes.trim()}` : null, '',
-    '(Please confirm stock & pricing.)',
+    list.length ? `Hi ${owner}! I'd like to order a few supplies from ${SHOP.name}:` : `Hi ${owner}! I'm looking for some tattoo supplies from ${SHOP.name}.`, '',
+    ...(list.length ? [...list, ''] : []),
+    notes ? (list.length ? notes : `Here's what I need: ${notes}`) : null,
+    delivery ? "I'd like it delivered within Nairobi." : "I'll collect from the studio.", '',
+    `Could you confirm what's in stock and the total${delivery ? ', including delivery' : ''}, so I can go ahead?`,
   ].filter((line) => line !== null).join('\n');
 }
 
-export function validatePrivate(data, today = localDate()) {
-  if (!privateArtists().some((a) => a.id === data.artist)) return { field: 'artist', message: 'Choose Shakur or Braxy to receive your request.' };
-  if (!data.name?.trim()) return { field: 'name', message: 'Please enter your name.' };
-  if (invalidDate(data.date, today)) return { field: 'date', message: 'Choose today or a future date.' };
-  if (!data.adult) return { field: 'adult', message: 'You must be 18 or older to book.' };
-  return null;
-}
-
-// `needs` is the list of ticked privacy needs (FormData.getAll('needs')).
-export function privateMessage(data, needs = []) {
-  const artist = ARTISTS.find((a) => a.id === data.artist);
-  const picked = needs.filter((need) => PRIVATE.needs.includes(need));
-  return [
-    `Hi ${artist?.name || SHOP.name}! I'd like to ask about a private session at ${SHOP.name}.`, '',
-    `Name: ${data.name.trim()}`,
-    data.date ? `Preferred date: ${displayDate(data.date)}` : null,
-    picked.length ? `Privacy needs: ${picked.join(', ')}` : null,
-    data.notes?.trim() ? `Notes: ${data.notes.trim()}` : null, '',
-    'Could you tell me what privacy arrangements are possible?',
-  ].filter((line) => line !== null).join('\n');
-}
-
-const bookHref = (a) => esc(waLink(`Hi ${a.name}! I'd like to discuss a tattoo.`, bookingNumber(a.id)));
+const bookHref = (a) => esc(bookingLink(a.id));
 const storeOwnerName = () => ARTISTS.find((a) => a.id === STORE.ownerId)?.name || SHOP.name;
 const productAskHref = (p, variant = p.variants[0]) => esc(waLink(
-  `Hi ${storeOwnerName()}! I'd like to ask about stock and pricing for: ${p.brand} — ${p.name}${variant ? ` (${variant})` : ''}.`,
+  productAskMessage(storeOwnerName(), p, variant),
   storeNumber(),
 ));
-const postURL = (a, work) => `https://www.instagram.com/${encodeURIComponent(a.instagram)}/p/${encodeURIComponent(work.post)}/`;
 const workTile = (a, work) => `<figure class="work__tile"><a href="${esc(postURL(a, work))}" target="_blank" rel="noopener noreferrer">
   <img src="${esc(work.src)}" alt="${esc(work.alt)}" loading="lazy" decoding="async">
   <span class="sr-only">, Instagram post from ${esc(work.posted)}, opens in a new tab</span>
@@ -117,7 +99,11 @@ const workPeek = (a) => {
     <span class="work-peek__more"><b>${more > 0 ? `+${more}` : 'See'}</b>${more > 0 ? 'See all' : 'the work'}</span></a>`;
 };
 const privateNames = (join = ' or ') => privateArtists().map((a) => esc(a.name)).join(join);
-const privateHref = (a) => esc(waLink(`Hi ${a.name}! I'd like to ask about a private session.`, privateNumber(a.id)));
+const privateHref = (a) => esc(privateLink(a.id));
+const pickerRow = (a, href, label) => `<li><a class="picker__row" href="${href}" target="_blank" rel="noopener noreferrer" data-picker-artist="${a.id}" aria-label="${esc(label)}">
+  ${a.work[0] ? `<img src="${esc(a.work[0].src)}" alt="" loading="lazy" decoding="async">` : '<span class="picker__thumb"></span>'}
+  <span class="picker__who"><b>${esc(a.name)}</b><small><span class="picker__station">Station ${a.station} · </span>${esc(a.style)}</small></span>
+  <span class="picker__go" aria-hidden="true">WhatsApp ↗</span></a></li>`;
 const callLink = (a) => bookingConfigured(a.whatsapp)
   ? `<a href="tel:+${esc(a.whatsapp)}">Call +${esc(a.whatsapp.replace(/^254(\d{3})(\d{3})(\d{3})$/, '254 $1 $2 $3'))}</a>` : '';
 
@@ -157,7 +143,7 @@ export function renderContent() {
         ${workPeek(a)}
         <p class="station__contacts"><a href="${esc(profileURL(a))}" target="_blank" rel="noopener noreferrer">@${esc(a.instagram)} ↗</a>${callLink(a)}</p>
         <div class="panel__cta">
-          <a class="btn btn--gold" href="${bookHref(a)}" data-book="${a.id}">Book with ${esc(a.name)}</a>
+          <a class="btn btn--gold" href="${bookHref(a)}" target="_blank" rel="noopener noreferrer">Book with ${esc(a.name)}</a>
           <a class="btn btn--ghost" href="${i < ARTISTS.length - 1 ? `#station-${ARTISTS[i + 1].id}` : '#explore'}">${i < ARTISTS.length - 1 ? 'Next station' : 'Look around'} →</a>
         </div>
       </article>
@@ -173,7 +159,7 @@ export function renderContent() {
         <p class="kicker">Private suite · ${privateNames(' &amp; ')}</p>
         <h2 class="station__name" id="name-private">Behind the curtain</h2>
         <ul class="tags"><li>By request</li><li>One-to-one</li><li>Curtain drawn</li></ul>
-        <p class="station__bio">Some pieces deserve a quieter room. ${privateNames(' and ')} can draw the curtain around their stations for intimate placements, cover-ups and sessions you’d rather keep low-key. Ask your artist about privacy arrangements when you enquire.</p>
+        <p class="station__bio">More privacy, on your terms. ${privateNames(' and ')} can draw the curtain around their stations for intimate placements or a more private session. Ask your artist about privacy arrangements when you enquire.</p>
         <p class="station__contacts">${privateArtists().map((a) => `<a href="${privateHref(a)}" target="_blank" rel="noopener noreferrer">Ask ${esc(a.name)} privately ↗</a>`).join('')}</p>
         <div class="panel__cta">
           <a class="btn btn--gold" href="${privateHref(privateArtists()[0])}" data-private-open>Request a private session</a>
@@ -182,15 +168,13 @@ export function renderContent() {
       </article>
     </section>`,
     privateArtists: privateArtists().map((a, i) => `<label class="pill"><input type="radio" name="artist" value="${a.id}" ${i === 0 ? 'checked' : ''}><span><b>${esc(a.name)}</b><small>Station ${a.station} · ${esc(a.style)}</small></span></label>`).join(''),
-    privateNeeds: PRIVATE.needs.map((need) => `<label class="need-chip"><input type="checkbox" name="needs" value="${esc(need)}"><span>${esc(need)}</span></label>`).join(''),
-    privateWa: esc(waLink(`Hi ${privateArtists()[0]?.name || SHOP.name}! I'd like to ask about a private session.`, privateNumber(privateArtists()[0]?.id))),
     storeStop: `<section class="chapter chapter--store" id="store-stop" data-shot="store" aria-labelledby="name-store">
       <article class="panel panel--station panel--store">
         <div class="station__num" aria-hidden="true">06</div>
         <p class="kicker">The supply cabinet · Direct from ${esc(storeOwnerName())}</p>
         <h2 class="station__name" id="name-store">Supplies</h2>
         <ul class="tags"><li>Pro inks</li><li>Cartridges</li><li>Disposable tips</li><li>Piercing</li></ul>
-        <p class="station__bio">Right next to Braxy’s station, ${esc(storeOwnerName())} stocks authentic tattoo inks, cartridges, tips and piercing jewellery for studio pickup or Nairobi delivery.</p>
+        <p class="station__bio">Find tattoo inks, cartridges, tips and piercing jewellery in the cabinet next to Braxy. Ask ${esc(storeOwnerName())} about stock, prices and pickup or delivery.</p>
         <a class="work-peek" href="#store" aria-label="Browse Studio Supplies (${STORE.products.length} categories)">
           ${STORE.products.slice(0, 3).map((p) => `<img src="${esc(p.src)}" alt="" loading="lazy" decoding="async">`).join('')}
           <span class="work-peek__more"><b>+${STORE.products.length - 3}</b>Browse all</span>
@@ -226,11 +210,11 @@ export function renderContent() {
         <p class="product-card__desc">Need a specific needle configuration, machine, power supply, stencil paper, aftercare or bulk artist pricing? Send ${esc(storeOwnerName())} your restock list directly.</p>
         <div class="product-card__foot">
           <button type="button" class="btn btn--ghost" data-open-store-bag>Request custom stock</button>
-          <a class="product-card__ask" href="${esc(waLink(`Hi ${storeOwnerName()}! I'd like to ask about tattoo supplies and bulk pricing.`, storeNumber()))}" target="_blank" rel="noopener noreferrer">WhatsApp ${esc(storeOwnerName())} ↗</a>
+          <a class="product-card__ask" href="${esc(waLink(`Hi ${storeOwnerName()}! I'm looking for some tattoo supplies. Could you help me with what's in stock and bulk pricing?`, storeNumber()))}" target="_blank" rel="noopener noreferrer">WhatsApp ${esc(storeOwnerName())} ↗</a>
         </div>
       </div>
     </article>`,
-    storeWa: esc(waLink(`Hi ${storeOwnerName()}! I'd like to enquire about studio supplies.`, storeNumber())),
+    storeWa: esc(waLink(`Hi ${storeOwnerName()}! I'm looking for some tattoo supplies from ${SHOP.name}. What do you have in stock?`, storeNumber())),
     marquee: row + row,
     workTabs: ARTISTS.map((a) => `<button type="button" class="work-tab" id="work-tab-${a.id}" data-work-tab="${a.id}" aria-controls="work-${a.id}">
       <span>${a.station}</span><b>${esc(a.name)}</b><small>${esc(a.style)}</small></button>`).join(''),
@@ -238,7 +222,7 @@ export function renderContent() {
       <header class="work-panel__head">
         <div><p class="kicker">Station ${a.station} · ${esc(a.style)}</p><h3 id="work-title-${a.id}">${esc(a.name)}</h3></div>
         <p class="work-panel__links"><a href="${esc(profileURL(a))}" target="_blank" rel="noopener noreferrer">@${esc(a.instagram)} ↗</a>
-          <a class="btn btn--gold" href="${bookHref(a)}" data-book="${a.id}">Book with ${esc(a.name)}</a></p>
+          <a class="btn btn--gold" href="${bookHref(a)}" target="_blank" rel="noopener noreferrer">Book with ${esc(a.name)}</a></p>
       </header>
       ${workGallery(a)}
     </article>`).join(''),
@@ -247,20 +231,24 @@ export function renderContent() {
         <p class="kicker">Visit the studio</p>
         <h2 id="locationTitle">${esc(building)}</h2>
         <address>${esc(street)}, ${esc(SHOP.city)}<br><strong>${esc(suite)}</strong></address>
+        <p class="location__hours"><span>Open</span> ${esc(SHOP.hoursShort)}</p>
         <a class="btn btn--gold" href="https://www.google.com/maps/dir/?api=1&amp;destination=${pin}" target="_blank" rel="noopener noreferrer">Get directions ↗</a>
       </div>
-      <iframe class="location__map" title="Studio location at ${esc(building)}, ${esc(street)}, ${esc(SHOP.city)}" loading="lazy"
-        src="https://www.google.com/maps?q=${pin}&amp;z=17&amp;output=embed"></iframe>`,
+      <div class="location__map-wrap">
+        <p class="location__map-fallback" aria-hidden="true">${esc(building)} · ${esc(street)}, ${esc(SHOP.city)}</p>
+        <iframe class="location__map" title="Studio location at ${esc(building)}, ${esc(street)}, ${esc(SHOP.city)}" loading="lazy"
+          src="https://www.google.com/maps?q=${pin}&amp;z=17&amp;output=embed"></iframe>
+      </div>`,
     footer: `<div class="footer__brand">${esc(SHOP.name)}</div>
       <div class="footer__grid">
         <div><h3>Studio</h3><p>${esc(building)}<br>${esc(street)}, ${esc(SHOP.city)}<br>${esc(suite)}<br><a href="${esc(SHOP.maps)}" target="_blank" rel="noopener noreferrer">Open in Google Maps ↗</a></p></div>
         <div><h3>Hours</h3><p>${esc(SHOP.hours).replace(/\n/g, '<br>')}</p></div>
-        <div id="contact"><h3>Message an artist</h3><p>${ARTISTS.map((a) => `<a href="${bookHref(a)}" data-book="${a.id}">${esc(a.name)} · WhatsApp</a>`).join('<br>')}<br><a href="#private-stop">Private sessions · ${privateNames(' &amp; ')}</a><br><a href="#store">Studio supplies · Ask ${esc(storeOwnerName())}</a>${bookingConfigured() ? `<br><a href="${esc(waLink())}" target="_blank" rel="noopener noreferrer">Studio WhatsApp ↗</a>` : ''}${SHOP.instagram ? `<br><a href="${esc(SHOP.instagram)}" target="_blank" rel="noopener noreferrer">Studio Instagram ↗</a>` : ''}</p></div>
+        <div id="contact"><h3>Message an artist</h3><p>${ARTISTS.map((a) => `<a href="${bookHref(a)}" target="_blank" rel="noopener noreferrer">${esc(a.name)} · WhatsApp ↗</a>`).join('<br>')}<br><a href="#private-stop">Private sessions · ${privateNames(' &amp; ')}</a><br><a href="#store">Studio supplies · Ask ${esc(storeOwnerName())}</a>${bookingConfigured() ? `<br><a href="${esc(waLink())}" target="_blank" rel="noopener noreferrer">Studio WhatsApp ↗</a>` : ''}${SHOP.instagram ? `<br><a href="${esc(SHOP.instagram)}" target="_blank" rel="noopener noreferrer">Studio Instagram ↗</a>` : ''}</p></div>
         <div><h3>Before you book</h3><p>18+ only. Valid ID required. An enquiry is not a confirmed appointment.</p></div>
       </div><p class="footer__small">© ${new Date().getFullYear()} ${esc(SHOP.name)}, ${esc(SHOP.city)}.</p>`,
-    artistPick: [...ARTISTS.map((a) => ({ id: a.id, label: a.name, sub: a.style })),
-      ...(bookingConfigured() ? [{ id: 'any', label: 'Any artist', sub: 'Help me choose' }] : [])].map((o) =>
-      `<label class="pill"><input type="radio" name="artist" value="${o.id}" ${o.id === 'any' ? 'checked' : ''}><span><b>${esc(o.label)}</b><small>${esc(o.sub)}</small></span></label>`).join(''),
+    pickerBook: ARTISTS.map((a) => pickerRow(a, bookHref(a), `Message ${a.name} on WhatsApp`)).join(''),
+    pickerPrivate: privateArtists().map((a) => pickerRow(a, privateHref(a), `Message ${a.name} privately on WhatsApp`)).join(''),
+    hoursShort: esc(SHOP.hoursShort),
     wa: esc(waLink()),
   };
 }

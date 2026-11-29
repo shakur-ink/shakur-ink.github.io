@@ -5,11 +5,12 @@ export const SHOP = {
   whatsapp: '', // Optional studio-wide inbox for "Any artist"; never borrow an artist's number.
   address: { building: 'Commonwealth House', street: 'Moi Avenue', suite: '4th floor, Room 403' },
   geo: { latitude: -1.2840726758751126, longitude: 36.82512036765532 },
-  hours: 'Message the studio to confirm opening hours.',
-  openingHours: [],
+  hours: 'Monday – Saturday\n8:00 am – 6:00 pm',
+  hoursShort: 'Mon – Sat · 8:00 am – 6:00 pm',
+  openingHours: ['Mo-Sa 08:00-18:00'],
   instagram: '',
   maps: 'https://maps.app.goo.gl/ArrUwUw9RJwJAqWaA',
-  url: '', // Public https:// URL, used for canonical and social metadata.
+  url: 'https://shakur-ink.github.io/', // Public https:// URL, used for canonical and social metadata.
 };
 
 // Optional Higgsfield film(s). The site falls back to the 360 view if missing.
@@ -34,7 +35,7 @@ export const PANORAMA = {
 // Draft copy and specialities: confirm with each artist before publishing.
 // Policies intentionally avoid promises about deposits, prices or free touch-ups.
 export const FAQ = [
-  ['Can I walk in?', 'Message the studio first to check who is available. Larger or custom pieces may need a consultation before the session.'],
+  ['Can I walk in?', 'The studio is open Monday to Saturday, 8:00 am – 6:00 pm. Message your artist first to check who is available. Larger or custom pieces may need a consultation before the session.'],
   ['How much will my tattoo cost?', 'Share your idea, approximate size and placement. Your artist will discuss the design and give you a quote before you commit.'],
   ['Does an enquiry confirm my appointment?', 'No. Your artist will confirm availability, the price and any deposit terms with you on WhatsApp.'],
   ['What should I ask before my session?', 'Discuss preparation, hygiene procedures and anything that may affect your session with your artist. You must be 18 or older and bring valid ID.'],
@@ -326,10 +327,9 @@ export const STORE = {
 };
 
 // Private suite — the curtain beside Braxy draws closed around Shakur's and Braxy's stations.
-// Requests go straight to the chosen artist's WhatsApp. Confirm what each artist offers before publishing:
+// Requests open the chosen artist's WhatsApp with a pre-written message. Confirm what each artist offers before publishing:
 // the copy only invites visitors to ask about privacy arrangements and promises nothing specific.
 export const PRIVATE = {
   artists: ['shakur', 'braxy'],
   hot: { lon: 262, lat: -2 },
-  needs: ['Intimate placement', 'Cover-up or scar work', 'Quiet hours', 'Low-profile visit', 'Bringing a companion'],
 };
