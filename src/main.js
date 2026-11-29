@@ -1777,7 +1777,13 @@ function tick(time, deltaTime) {
   if (!renderer || !textureA || contextLost) return;
   const target = capture || targetShot();
   const k = capture || reduced || filmOpacity >= .99 ? 1 : damping(7, dt);
-  for (const key of Object.keys(cam)) cam[key] += (target[key] - cam[key]) * k;
+  for (const key of Object.keys(cam)) {
+    // Angles take the shortest way round, so crossing the panorama seam (e.g. supplies → TV) never spins back.
+    const delta = key === 'lon' || key === 'spotLon'
+      ? ((target[key] - cam[key]) % 360 + 540) % 360 - 180 : target[key] - cam[key];
+    cam[key] += delta * k;
+    if (key === 'lon' || key === 'spotLon') cam[key] = (cam[key] % 360 + 360) % 360;
+  }
   if (!dragging && mode !== 'explore') {
     drag.targetLon *= 1 - damping(5, dt);
     drag.targetLat *= 1 - damping(5, dt);

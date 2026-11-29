@@ -600,6 +600,26 @@ test('the lounge TV loads lazily, plays muted from a random point, unmutes on re
   await expect(page.locator('.tv-screen__video')).toHaveCount(0);
   await expect(page.locator('[data-tv-sound]')).toHaveAttribute('aria-pressed', 'false');
 });
+test('scrolling from supplies to the TV turns the short way across the panorama seam', async ({ page }) => {
+  await ready(page, '/#store-stop');
+  const [from, to] = await page.evaluate(() => [
+    document.querySelector('#store-stop').getBoundingClientRect().top + scrollY + innerHeight * .6,
+    document.querySelector('#tv-stop').getBoundingClientRect().top + scrollY + innerHeight * .4,
+  ]);
+  const wrap = (d) => ((d % 360) + 540) % 360 - 180;
+  const lons = [];
+  for (let i = 0; i <= 30; i++) {
+    await page.evaluate((y) => scrollTo(0, y), from + (to - from) * i / 30);
+    await page.waitForTimeout(50);
+    lons.push(await page.evaluate(() => window.__studio.state.cam.lon));
+  }
+  await expect.poll(() => page.evaluate(() => window.__studio.state.mode)).toBe('tv');
+  await page.waitForTimeout(1500);
+  lons.push(await page.evaluate(() => window.__studio.state.cam.lon));
+  const travel = lons.slice(1).reduce((sum, lon, i) => sum + Math.abs(wrap(lon - lons[i])), 0);
+  expect(travel).toBeLessThan(120);
+  expect(Math.abs(wrap(lons.at(-1) - lons[0]))).toBeGreaterThan(40);
+});
 test('the lounge TV keeps the clip thumbnail and a YouTube link when the player is blocked or motion is reduced', async ({ page, context }) => {
   await context.unroute('https://www.youtube-nocookie.com/**');
   await context.route('https://www.youtube-nocookie.com/**', (route) => route.abort());
