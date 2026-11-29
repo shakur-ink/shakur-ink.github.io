@@ -357,3 +357,17 @@ export const PRIVATE = {
   artists: ['shakur', 'braxy'],
   hot: { lon: 262, lat: -2 },
 };
+
+// Lounge TV — plays a muted Ink Master clip from a random point when the visitor reaches the TV chapter.
+// `screen` holds the TV glass corners (TL, TR, BR, BL) as panorama lon/lat, matched to the 360 masters.
+// Clips are embedded from the official Ink Master YouTube channel; swap ids/lengths (seconds) to change them.
+export const TV = {
+  hot: { lon: 41, lat: 12 },
+  screen: [[26.163, 20.712], [55.611, 18.622], [54.981, 2.861], [25.862, 3.062]],
+  channel: 'https://www.youtube.com/@inkmaster',
+  videos: [
+    { id: 'l5yRDHIAoCw', title: 'Ink Master Tattoos We\'re Still Not Over', length: 2206 },
+    { id: '2RDZSP1V07k', title: 'Tensest Face-Off Tattoos — Super Compilation', length: 9641 },
+    { id: '8SkI5HocUUg', title: 'Ink Master\'s Toughest Tattoo Requests', length: 1314 },
+  ],
+};

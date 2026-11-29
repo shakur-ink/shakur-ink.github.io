@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import gsap from 'gsap';
 import { ScrollTrigger } from 'gsap/ScrollTrigger';
 import Lenis from 'lenis';
-import { FILM, AUDIO, PANORAMA, ARTISTS, STORE, PRIVATE } from './config.js';
+import { FILM, AUDIO, PANORAMA, ARTISTS, STORE, PRIVATE, TV } from './config.js';
 import { bookingConfigured, bookingLink, esc, productAskMessage, storeMessage, storeNumber, validateStoreEnquiry, waLink, workLink } from './content.js';
 
 gsap.registerPlugin(ScrollTrigger);
@@ -87,7 +87,9 @@ const shots = {
     return { lon: h.lon + (mobile() ? 0 : -16), lat: h.lat + (mobile() ? -8 : 4), fov: mobile() ? 66 : 56, ambient: .52, spotLon: h.lon, spotLat: h.lat + 4, spotSize: .48 };
   },
   private: () => ({ lon: mobile() ? 253 : 266, lat: mobile() ? -2 : 8, fov: mobile() ? 82 : 64, ambient: .5, spotLon: 258, spotLat: 0, spotSize: .8 }),
-  explore: () => ({ lon: mobile() ? 225 : 205, lat: mobile() ? -28 : -2, fov: mobile() ? 82 : 76, ambient: .9, spotLon: 205, spotLat: 0, spotSize: 1.4 }),
+  tv: () => ({ lon: TV.hot.lon + (mobile() ? 0 : -15), lat: TV.hot.lat + (mobile() ? -21 : -2), fov: mobile() ? 76 : 58, ambient: .55, spotLon: TV.hot.lon, spotLat: TV.hot.lat, spotSize: .6 }),
+  // The tour ends back in the lounge, where visitors take over and look around the studio.
+  explore: () => ({ lon: mobile() ? 98 : 96, lat: mobile() ? -6 : -2, fov: mobile() ? 84 : 76, ambient: .9, spotLon: 100, spotLat: -4, spotSize: 1.4 }),
 };
 const cam = { ...shots.hero() };
 const shotFor = (el) => shots[el.dataset.shot](Number(el.dataset.index));
@@ -97,6 +99,7 @@ function drift(shot, name, progress) {
     if (name === 'lounge') { next.lon -= progress * 4; next.fov -= progress * 3; }
     if (name === 'station' || name === 'store') { next.lon += progress * 3; next.fov -= progress * 4; }
     if (name === 'private') { next.lon += progress * 2; next.fov -= progress * 3; }
+    if (name === 'tv') { next.lon += progress * 2; next.fov -= progress * 3; }
     if (name === 'explore') next.lon += progress * 6;
   }
   return next;
@@ -1575,6 +1578,184 @@ function updateHotspots() {
   projectHotspot(storeHotEl, STORE.hot, mode === 'explore' || mode === 'store');
   projectHotspot(privateHotEl, PRIVATE.hot, mode === 'private' && curtain.value > .72);
 }
+// ---------- lounge TV: a muted YouTube clip projected onto the panorama's TV glass ----------
+const tvScreen = $('#tvScreen');
+const tvGlass = tvScreen && $('.tv-screen__glass', tvScreen);
+const tvSoundBtn = $('[data-tv-sound]');
+const TV_W = 960;
+const TV_H = 540;
+const tvState = { frame: null, video: null, start: 0, ready: false, playing: false, wantSound: false, near: false, visible: false, failed: false, timer: 0 };
+const tvCorners = TV.screen.map(() => new THREE.Vector3());
+const adj3 = (m) => [m[4] * m[8] - m[5] * m[7], m[2] * m[7] - m[1] * m[8], m[1] * m[5] - m[2] * m[4],
+  m[5] * m[6] - m[3] * m[8], m[0] * m[8] - m[2] * m[6], m[2] * m[3] - m[0] * m[5],
+  m[3] * m[7] - m[4] * m[6], m[1] * m[6] - m[0] * m[7], m[0] * m[4] - m[1] * m[3]];
+const mul3 = (a, b) => {
+  const c = new Array(9);
+  for (let i = 0; i < 3; i++) for (let j = 0; j < 3; j++) c[3 * i + j] = a[3 * i] * b[j] + a[3 * i + 1] * b[3 + j] + a[3 * i + 2] * b[6 + j];
+  return c;
+};
+const toBasis = (p) => {
+  const m = [p[0][0], p[1][0], p[2][0], p[0][1], p[1][1], p[2][1], 1, 1, 1];
+  const a = adj3(m);
+  const v = [a[0] * p[3][0] + a[1] * p[3][1] + a[2], a[3] * p[3][0] + a[4] * p[3][1] + a[5], a[6] * p[3][0] + a[7] * p[3][1] + a[8]];
+  return mul3(m, [v[0], 0, 0, 0, v[1], 0, 0, 0, v[2]]);
+};
+// CSS matrix3d mapping the TV_W×TV_H player rectangle onto four projected screen corners.
+function quadMatrix(points) {
+  const h = mul3(toBasis(points), adj3(toBasis([[0, 0], [TV_W, 0], [TV_W, TV_H], [0, TV_H]])));
+  const t = h.map((v) => v / h[8]);
+  return `matrix3d(${t[0]},${t[3]},0,${t[6]},${t[1]},${t[4]},0,${t[7]},0,0,1,0,${t[2]},${t[5]},0,${t[8]})`;
+}
+// YouTube briefly overlays its play/pause controls when playback starts; keep the thumbnail up until they fade.
+function settleTv() {
+  tvScreen.classList.add('is-settling');
+  clearTimeout(tvState.settle);
+  tvState.settle = setTimeout(() => tvScreen.classList.remove('is-settling'), 3200);
+}
+function tvCommand(func, args = []) {
+  tvState.frame?.contentWindow?.postMessage(JSON.stringify({ event: 'command', func, args }), 'https://www.youtube-nocookie.com');
+}
+function onTvMessage(e) {
+  if (!tvState.frame || e.source !== tvState.frame.contentWindow) return;
+  let data;
+  try { data = typeof e.data === 'string' ? JSON.parse(e.data) : e.data; } catch { return; }
+  if (data?.event === 'onReady') {
+    tvState.ready = true;
+    tvCommand('mute');
+    if (tvState.wantSound) setTvSound(true);
+    if (tvState.visible) tvCommand('playVideo');
+  }
+  const state = data?.event === 'onStateChange' ? data.info : data?.info?.playerState;
+  if (state === 1 && !tvState.playing) {
+    tvState.playing = true;
+    clearTimeout(tvState.timer);
+    settleTv();
+    tvScreen.classList.add('is-playing');
+    if (tvSoundBtn) tvSoundBtn.hidden = false;
+    // Preloaded ahead of the chapter: hold the clip until the TV is actually in view.
+    if (!tvState.visible) tvCommand('pauseVideo');
+  }
+  if (data?.event === 'onError') failTv();
+}
+// Without a working player the TV keeps the clip's thumbnail, and the credit link still opens the clip.
+function failTv() {
+  if (tvState.failed) return;
+  tvState.failed = true;
+  unmountTv();
+}
+function pickTvClip() {
+  if (tvState.video) return tvState.video;
+  const video = TV.videos[Math.floor(Math.random() * TV.videos.length)];
+  tvState.video = video;
+  tvState.start = Math.floor(90 + Math.random() * Math.max(60, video.length - 330));
+  const credit = $('#tvCredit');
+  if (credit) {
+    credit.href = `https://www.youtube.com/watch?v=${video.id}&t=${tvState.start}s`;
+    $('#tvCreditTitle').textContent = video.title;
+  }
+  const poster = new Image();
+  poster.onload = () => tvScreen.classList.add('has-poster');
+  poster.src = `https://i.ytimg.com/vi/${video.id}/hqdefault.jpg`;
+  tvScreen.style.setProperty('--tv-poster', `url("${poster.src}")`);
+  return video;
+}
+function mountTv() {
+  if (tvState.frame || tvState.failed || !tvScreen) return;
+  const video = pickTvClip();
+  if (reduced || saveData) { failTv(); return; }
+  const start = tvState.start;
+  const params = new URLSearchParams({
+    autoplay: '1', mute: '1', playsinline: '1', controls: '0', disablekb: '1', fs: '0', rel: '0',
+    iv_load_policy: '3', modestbranding: '1', loop: '1', playlist: video.id, start: String(start),
+    enablejsapi: '1', origin: location.origin,
+  });
+  const frame = document.createElement('iframe');
+  frame.className = 'tv-screen__video';
+  frame.title = `Ink Master on YouTube: ${video.title}`;
+  frame.tabIndex = -1;
+  frame.allow = 'autoplay; encrypted-media; picture-in-picture';
+  frame.referrerPolicy = 'strict-origin-when-cross-origin';
+  frame.src = `https://www.youtube-nocookie.com/embed/${video.id}?${params}`;
+  frame.addEventListener('load', () => {
+    // Repeat the iframe-API handshake until the player answers; it can boot after the frame's load event.
+    let tries = 0;
+    const hello = () => {
+      if (tvState.frame !== frame || tvState.ready || tries++ > 40) return;
+      frame.contentWindow?.postMessage(JSON.stringify({ event: 'listening', id: 'shakur-tv', channel: 'widget' }), 'https://www.youtube-nocookie.com');
+      setTimeout(hello, 500);
+    };
+    hello();
+  });
+  tvGlass.append(frame);
+  tvState.frame = frame;
+  tvState.timer = setTimeout(() => { if (!tvState.ready) failTv(); }, 25000);
+}
+function unmountTv() {
+  clearTimeout(tvState.timer);
+  tvState.frame?.remove();
+  Object.assign(tvState, { frame: null, ready: false, playing: false });
+  tvScreen?.classList.remove('is-playing');
+  setTvSound(false);
+  if (tvSoundBtn) tvSoundBtn.hidden = true;
+}
+function setTvSound(on) {
+  tvState.wantSound = on;
+  if (tvSoundBtn) {
+    tvSoundBtn.setAttribute('aria-pressed', String(on));
+    tvSoundBtn.textContent = on ? 'Sound on' : 'Tap for sound';
+  }
+  if (!tvState.frame) return;
+  if (on) { tvCommand('unMute'); tvCommand('setVolume', [70]); tvCommand('playVideo'); } else tvCommand('mute');
+}
+if (tvScreen) {
+  addEventListener('message', onTvMessage);
+  tvSoundBtn?.addEventListener('click', () => {
+    if (sound && !sound.paused && !tvState.wantSound) $('#soundToggle')?.click();
+    setTvSound(!tvState.wantSound);
+  });
+  // Load the player shortly before the TV chapter (only once it is on screen on phones); drop it when far away.
+  const tvChapter = $('#tv-stop');
+  if (tvChapter && 'IntersectionObserver' in window) {
+    new IntersectionObserver(([entry]) => {
+      tvState.near = entry.isIntersecting;
+      if (entry.isIntersecting) mountTv();
+    }, { rootMargin: mobile() ? '0px' : '100% 0px' }).observe(tvChapter);
+  }
+}
+function updateTv() {
+  if (!tvScreen) return;
+  const pastJourney = body.classList.contains('past-journey');
+  const active = (mode === 'tv' || mode === 'explore') && !pastJourney;
+  // Keep a loaded player around the supplies, TV and lounge chapters; free it once the visitor moves on.
+  const keep = tvState.near || (['store', 'tv', 'explore'].includes(mode) && !pastJourney);
+  if (!keep && tvState.frame) unmountTv();
+  let visible = active && !capture && !contextLost && filmOpacity < .1;
+  const points = [];
+  if (visible) {
+    for (let i = 0; i < 4; i++) {
+      const [lon, lat] = TV.screen[i];
+      direction(lon, lat, tvCorners[i]).multiplyScalar(5);
+      if (tvCorners[i].dot(look.forward) <= 1) { visible = false; break; }
+      tvCorners[i].project(camera);
+      points.push([(tvCorners[i].x * .5 + .5) * viewWidth, (-tvCorners[i].y * .5 + .5) * viewHeight]);
+    }
+  }
+  if (visible) {
+    const xs = points.map((p) => p[0]);
+    const ys = points.map((p) => p[1]);
+    visible = Math.max(...xs) > 0 && Math.min(...xs) < viewWidth && Math.max(...ys) > 0 && Math.min(...ys) < viewHeight;
+  }
+  if (visible) tvGlass.style.transform = quadMatrix(points);
+  if (visible !== tvState.visible) {
+    tvState.visible = visible;
+    tvScreen.classList.toggle('is-on', visible);
+    if (tvState.frame) {
+      tvCommand(visible ? 'playVideo' : 'pauseVideo');
+      if (visible && tvState.playing) settleTv();
+    }
+  }
+}
+
 function updateFilm(dt) {
   if (!filmReady || !filmTrigger) return;
   const p = filmTrigger.progress;
@@ -1653,6 +1834,7 @@ function tick(time, deltaTime) {
   dust.rotation.y = time * .006;
   dust.material.opacity = (mode === 'station' ? .3 : .45) * themeAnim.dark;
   updateHotspots();
+  updateTv();
   const journeyVisible = $('#journey').getBoundingClientRect().bottom > 0;
   const cta = $('#book').getBoundingClientRect();
   if (capture || ((journeyVisible || (cta.top < innerHeight && cta.bottom > 0)) && filmOpacity < .99)) {

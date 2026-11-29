@@ -93,6 +93,19 @@ Edit `src/config.js`:
   (`PRIVATE.artists`) with a discreet pre-written message. The copy
   only invites visitors to ask about privacy arrangements; confirm what each
   artist actually offers before publishing.
+- **Tour order:** hero → lounge (“Sit down. Talk it through.”) → four stations
+  → private suite → supplies → TV → back in the lounge (“Walk the floor
+  yourself.”), where visitors drag to look around and use the look chips.
+- **Lounge TV (`TV` in `src/config.js`):** chapter `#tv-stop` after Supplies.
+  An official Ink Master YouTube clip (one of `TV.videos`, picked at random,
+  starting at a random point) is projected onto the TV glass with a CSS
+  `matrix3d`, using the screen corners in `TV.screen` (panorama lon/lat). It
+  loads one screen ahead on desktop and only once in view on phones, plays
+  muted while the TV is in view, and is removed once the visitor leaves the
+  supplies/TV/lounge chapters. **Tap for sound** unmutes it. The clip's
+  thumbnail shows while it loads, covers YouTube's start-up controls, and stays
+  as a still (with the credit link) if YouTube is blocked, motion is reduced
+  or data saver is on. Embeds use `youtube-nocookie.com`.
 - Review the FAQ, age requirement and session copy with the studio. No price,
   deposit amount, hygiene certification or free touch-up promise is invented.
 
@@ -137,6 +150,12 @@ WebP fades in afterward. DPR is capped at 1.5. The cleaned master is kept in
 `source-media/`, outside the public download. Preserve the 2:1 framing when
 replacing assets. Station coordinates use `lon = x / width * 360` and
 `lat = 90 - y / height * 180`.
+
+The Mandela portrait (from a studio reference photo), the TV, the TV-corner
+shelves and the lounge's framed art were sharpened in both masters (Real-ESRGAN
+detail pass, tone-matched for Day and Night). The TV glass was redrawn
+switched-off with straight edges so the YouTube overlay sits on it cleanly; if
+the masters are re-exported or the TV moves, re-measure `TV.screen`.
 
 The retouched chandelier was composited upright for the angled desktop hero
 view, so on phones—where the camera faces it more directly—it would otherwise

@@ -15,6 +15,21 @@ async function interceptWhatsApp(context) {
   return destinations;
 }
 const waText = (url) => new URL(url).searchParams.get('text');
+// Stand-in for the YouTube embed so the lounge TV is tested offline: it answers the iframe API handshake,
+// reports playback and records the commands the page sends.
+const FAKE_PLAYER = `<!doctype html><body style="margin:0;background:#123"><script>
+  window.__cmds = [];
+  const post = (o) => parent.postMessage(JSON.stringify(o), '*');
+  addEventListener('message', (e) => {
+    const d = JSON.parse(e.data);
+    if (d.event === 'listening') { post({ event: 'onReady', info: null }); post({ event: 'infoDelivery', info: { playerState: 1 } }); }
+    if (d.event === 'command') window.__cmds.push(d.func);
+  });
+</script></body>`;
+test.beforeEach(async ({ context }) => {
+  await context.route('https://www.youtube-nocookie.com/**', (route) => route.fulfill({ body: FAKE_PLAYER, contentType: 'text/html' }));
+  await context.route('https://i.ytimg.com/**', (route) => route.fulfill({ path: path.resolve('public/media/og.jpg'), contentType: 'image/jpeg' }));
+});
 test('tour renders without console errors, upgrades texture, and starts without a missing-film gap', async ({ page }, testInfo) => {
   const errors = [];
   page.on('pageerror', (e) => errors.push(e.message));
@@ -551,6 +566,56 @@ test('loader covers first paint and never strands visitors if the app script fai
   await page.clock.fastForward(15000);
   await expect(page.locator('#loader')).not.toBeVisible();
   await expect(page.locator('.hero__title')).toBeVisible();
+});
+test('the lounge TV loads lazily, plays muted from a random point, unmutes on request and is freed after the tour', async ({ page }) => {
+  await ready(page);
+  await expect(page.locator('.tv-screen__video')).toHaveCount(0);
+  await expect(page.locator('#store-stop a[href="#tv-stop"]')).toHaveText('On the screen →');
+  await page.locator('#store-stop a[href="#tv-stop"]').evaluate((link) => link.click());
+  await expect.poll(() => page.evaluate(() => window.__studio.state.mode)).toBe('tv');
+  const frame = page.locator('.tv-screen__video');
+  await expect(frame).toHaveCount(1);
+  const src = new URL(await frame.getAttribute('src'));
+  expect(['l5yRDHIAoCw', '2RDZSP1V07k', '8SkI5HocUUg']).toContain(src.pathname.split('/').pop());
+  expect(src.searchParams.get('mute')).toBe('1');
+  expect(src.searchParams.get('autoplay')).toBe('1');
+  expect(Number(src.searchParams.get('start'))).toBeGreaterThanOrEqual(90);
+  await expect(page.locator('#tvScreen')).toHaveClass(/is-on/);
+  await expect(page.locator('#tvScreen')).toHaveClass(/is-playing/);
+  await expect(page.locator('#tvCredit')).toHaveAttribute('href', new RegExp(`^https://www\\.youtube\\.com/watch\\?v=${src.pathname.split('/').pop()}&t=\\d+s$`));
+  const soundButton = page.getByRole('button', { name: 'Tap for sound' });
+  await soundButton.click();
+  await expect(page.locator('[data-tv-sound]')).toHaveAttribute('aria-pressed', 'true');
+  const player = page.frameLocator('.tv-screen__video');
+  await expect.poll(() => player.locator('body').evaluate(() => window.__cmds)).toEqual(expect.arrayContaining(['unMute', 'playVideo']));
+  await page.locator('#tv-stop').evaluate(() => {
+    const next = document.getElementById('explore');
+    window.scrollTo({ top: next.getBoundingClientRect().top + scrollY + innerHeight * 0.4, behavior: 'instant' });
+  });
+  await expect.poll(() => page.evaluate(() => window.__studio.state.mode)).toBe('explore');
+  await expect.poll(() => page.evaluate(() => window.__studio.state.cam.lon)).toBeGreaterThan(80);
+  expect(await page.evaluate(() => window.__studio.state.cam.lon)).toBeLessThan(115);
+  await expect(page.getByRole('button', { name: 'TV', exact: true })).toBeVisible();
+  await page.locator('#portfolios').scrollIntoViewIfNeeded();
+  await expect(page.locator('.tv-screen__video')).toHaveCount(0);
+  await expect(page.locator('[data-tv-sound]')).toHaveAttribute('aria-pressed', 'false');
+});
+test('the lounge TV keeps the clip thumbnail and a YouTube link when the player is blocked or motion is reduced', async ({ page, context }) => {
+  await context.unroute('https://www.youtube-nocookie.com/**');
+  await context.route('https://www.youtube-nocookie.com/**', (route) => route.abort());
+  await ready(page, '/#tv-stop');
+  await expect(page.locator('#tvScreen')).toHaveClass(/has-poster/);
+  await expect(page.locator('#tvScreen')).toHaveClass(/is-on/);
+  await expect(page.locator('#tvScreen')).not.toHaveClass(/is-playing/);
+  await expect(page.locator('[data-tv-sound]')).toBeHidden();
+  await expect(page.locator('#tvCredit')).toHaveAttribute('href', /^https:\/\/www\.youtube\.com\/watch\?v=/);
+
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await page.reload();
+  await expect(page.locator('body')).toHaveClass(/is-ready/);
+  await expect(page.locator('#tvScreen')).toHaveClass(/has-poster/);
+  await page.waitForTimeout(500);
+  await expect(page.locator('.tv-screen__video')).toHaveCount(0);
 });
 test('context loss hides the 3D controls and restoration recovers the panorama', async ({ page }) => {
   await ready(page, '/#explore');

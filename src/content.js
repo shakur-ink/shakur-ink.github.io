@@ -1,4 +1,4 @@
-import { ARTISTS, FAQ, PRIVATE, SHOP, STORE } from './config.js';
+import { ARTISTS, FAQ, PRIVATE, SHOP, STORE, TV } from './config.js';
 import placeholders from './placeholders.json' with { type: 'json' };
 
 export const esc = (value) => String(value).replace(/[&<>"']/g, (c) => ({
@@ -167,7 +167,7 @@ export function renderContent() {
     rail: `${ARTISTS.map((a) => `<li><a href="#station-${a.id}" data-rail="${a.id}"><span>${a.station}</span><em>${esc(a.name)}</em></a></li>`).join('')}<li><a href="#private-stop" data-rail-private><span>05</span><em>Private</em></a></li><li><a href="#store-stop" data-rail-store><span>06</span><em>Supplies</em></a></li>`,
     hotspots: `${ARTISTS.map((a) => `<button type="button" class="hotspot" data-hot="${a.id}" tabindex="-1" aria-hidden="true" aria-label="Book with ${esc(a.name)}, station ${a.station}"><i></i><span><b>${esc(a.name)}</b><small>${esc(a.style)}</small></span></button>`).join('')}<button type="button" class="hotspot hotspot--private" data-private-hot tabindex="-1" aria-hidden="true" aria-label="Request a private session with ${privateNames()}"><i></i><span><b>Private suite</b><small>Request · ${privateNames(' &amp; ')}</small></span></button><button type="button" class="hotspot hotspot--store" data-store-hot tabindex="-1" aria-hidden="true" aria-label="Browse Studio Supplies cabinet"><i></i><span><b>Supplies</b><small>Inks · Needles · Piercing</small></span></button>`,
     chips: [{ name: 'Chandelier', lon: 166, lat: 40 }, { name: 'Lounge', lon: 100, lat: -4 },
-      ...ARTISTS.map((a) => ({ name: a.name, ...a.hot })), { name: 'Private suite', ...PRIVATE.hot }, { name: 'Supplies', ...STORE.hot }].map((c) =>
+      ...ARTISTS.map((a) => ({ name: a.name, ...a.hot })), { name: 'Private suite', ...PRIVATE.hot }, { name: 'Supplies', ...STORE.hot }, { name: 'TV', ...TV.hot }].map((c) =>
       `<button type="button" class="look-chip" data-look data-lon="${c.lon}" data-lat="${c.lat}">${esc(c.name)}</button>`).join(''),
     privateStop: `<section class="chapter chapter--private" id="private-stop" data-shot="private" aria-labelledby="name-private">
       <article class="panel panel--station panel--private">
@@ -197,9 +197,20 @@ export function renderContent() {
         </a>
         <div class="panel__cta">
           <a class="btn btn--gold" href="#store">Browse supplies</a>
-          <a class="btn btn--ghost" href="#explore">Look around →</a>
+          <a class="btn btn--ghost" href="#tv-stop">On the screen →</a>
         </div>
       </article>
+    </section>`,
+    tvStop: `<section class="chapter chapter--tv" id="tv-stop" data-shot="tv" aria-labelledby="name-tv">
+      <div class="panel panel--tv">
+        <p class="kicker">On the screen</p>
+        <h2 id="name-tv">Watch the masters work.</h2>
+        <p>Ink Master runs on the lounge screen while you wait. Settle in, then look around.</p>
+        <div class="tv-controls">
+          <button type="button" class="btn btn--ghost tv-sound" data-tv-sound aria-pressed="false" hidden>Tap for sound</button>
+          <a class="tv-credit" id="tvCredit" href="${esc(TV.channel)}" target="_blank" rel="noopener noreferrer"><span id="tvCreditTitle">Ink Master</span> · YouTube ↗</a>
+        </div>
+      </div>
     </section>`,
     storeFilters: STORE.categories.map((c, i) => `<button type="button" class="store-filter" data-store-filter="${esc(c.id)}" aria-pressed="${i === 0 ? 'true' : 'false'}">${esc(c.label)}</button>`).join(''),
     storeCards: `${STORE.products.map((p) => `<article class="product-card" data-product="${esc(p.id)}" data-category="${esc(p.category)}">

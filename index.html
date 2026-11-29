@@ -26,7 +26,7 @@
     <link rel="preload" as="fetch" href="/media/studio-360-2k.jpg" crossorigin />
     <link rel="stylesheet" href="/src/style.css" />
     <noscript><style>
-      #studio, #film, .loader, .hotspots, .rail, .station-hud, .explore-cue, .scroll-cue, #filmChapter, .look-chips, #soundToggle, .theme-toggle, .store-bar, .store-filters, .product-card__add, [data-open-store-bag], [data-curtain-peek] { display: none !important; }
+      #studio, #film, .tv-screen, [data-tv-sound], .loader, .hotspots, .rail, .station-hud, .explore-cue, .scroll-cue, #filmChapter, .look-chips, #soundToggle, .theme-toggle, .store-bar, .store-filters, .product-card__add, [data-open-store-bag], [data-curtain-peek] { display: none !important; }
       .chapter { min-height: auto !important; padding: 60px 0; }
       .hero, .panel { position: relative !important; top: auto !important; bottom: auto !important; opacity: 1 !important; transform: none !important; }
       .chapter--hero { padding-top: 80px; }
@@ -48,6 +48,7 @@
     </div>
 
     <canvas id="studio" aria-hidden="true"></canvas>
+    <div class="tv-screen" id="tvScreen" aria-hidden="true"><div class="tv-screen__glass"></div></div>
     <video id="film" muted playsinline preload="auto" aria-hidden="true"></video>
     <div class="veil" aria-hidden="true"></div>
     <div class="grain" aria-hidden="true"></div>
@@ -118,12 +119,13 @@
         <div id="artists"><!--@stations--></div>
         <!--@privateStop-->
         <!--@storeStop-->
+        <!--@tvStop-->
 
         <section class="chapter chapter--explore" id="explore" data-shot="explore">
           <div class="panel panel--explore">
             <p class="kicker">Look around</p>
             <h2>Walk the floor yourself.</h2>
-            <p>Drag to look around. Tap an artist’s glowing station to start a WhatsApp chat.</p>
+            <p>Back in the lounge. Drag to look around; tap a glowing station to chat on WhatsApp.</p>
             <div class="look-chips" aria-label="Look towards a studio feature"><!--@chips--></div>
             <p class="explore-cue" id="exploreCue" aria-hidden="true"><span class="explore-cue__dot"></span><span class="explore-cue__text">Drag the room · 360°</span></p>
           </div>
