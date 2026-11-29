@@ -475,6 +475,15 @@ test('texture failure preserves content and booking instead of stranding the loa
   await page.locator('.nav__book').click();
   await expect(page.locator('#booking')).toBeVisible();
 });
+test('loader covers first paint and never strands visitors if the app script fails', async ({ page }) => {
+  await page.clock.install();
+  await page.route('**/src/main.js', (r) => r.abort());
+  await page.goto('/', { waitUntil: 'domcontentloaded' });
+  await expect(page.locator('#loader')).toBeVisible();
+  await page.clock.fastForward(15000);
+  await expect(page.locator('#loader')).not.toBeVisible();
+  await expect(page.locator('.hero__title')).toBeVisible();
+});
 test('context loss hides the 3D controls and restoration recovers the panorama', async ({ page }) => {
   await ready(page, '/#explore');
   await page.evaluate(() => window.__studio.loseContext());

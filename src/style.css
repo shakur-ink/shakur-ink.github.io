@@ -94,13 +94,19 @@ button { font: inherit; color: inherit; }
 
 /* ---------- loader ---------- */
 .loader {
-  position: fixed; inset: 0; z-index: 100; display: none; place-content: center; gap: 22px;
-  background: var(--ink); clip-path: inset(0 0 0 0); text-align: center;
+  position: fixed; inset: 0; z-index: 100; display: grid; place-content: center; gap: 22px;
+  background: var(--ink); text-align: center;
+  opacity: 0; visibility: hidden; pointer-events: none;
+  transition: opacity .7s cubic-bezier(.4, 0, .2, 1), visibility 0s linear .7s;
 }
-.is-loading .loader { display: grid; }
+/* .js is set by an inline head script, so the loader covers the page from first paint. */
+.js body:not(.is-ready) .loader, .is-loading .loader { opacity: 1; visibility: visible; pointer-events: auto; transition: none; }
+.loader > * { transition: opacity .35s ease, transform .7s cubic-bezier(.4, 0, .2, 1); animation: loader-in .5s ease .2s backwards; }
+.is-ready .loader > * { opacity: 0; transform: translateY(-10px); }
+@keyframes loader-in { from { opacity: 0; transform: translateY(6px); } }
 .loader__mark { font: 400 clamp(64px, 12vw, 180px)/0.9 var(--gothic); color: var(--gold); }
 .loader__bar { width: min(320px, 60vw); height: 1px; margin: 0 auto; background: var(--line); }
-.loader__bar span { display: block; height: 100%; background: var(--gold); transform: scaleX(0); transform-origin: left; }
+.loader__bar span { display: block; height: 100%; background: var(--gold); transform: scaleX(0); transform-origin: left; transition: transform .25s ease-out; }
 .loader__hint { font-size: 12px; letter-spacing: 0.3em; text-transform: uppercase; color: var(--bone-dim); }
 
 /* ---------- nav + rail ---------- */

@@ -9,10 +9,20 @@
     <meta property="og:description" content="Walk the floor, pick your artist, book your session." />
     <!--@head-->
     <meta name="theme-color" content="#0b0a09" />
+    <script>
+      (function () {
+        var root = document.documentElement;
+        root.classList.add('js');
+        try { if (localStorage.getItem('shakur-theme') === 'light') root.dataset.theme = 'light'; } catch (e) { /* private mode */ }
+        // Never strand visitors behind the loader if the app script fails to load.
+        setTimeout(function () { if (!document.body || !document.body.classList.contains('is-ready')) root.classList.remove('js'); }, 15000);
+      })();
+    </script>
     <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%230b0a09'/%3E%3Cpath d='M32 10c6 10 12 17 12 26a12 12 0 0 1-24 0c0-9 6-16 12-26z' fill='%23c9a35b'/%3E%3C/svg%3E" />
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-    <link href="https://fonts.googleapis.com/css2?family=Big+Shoulders+Display:wght@500;800;900&family=Manrope:wght@400;500;700&family=Pirata+One&display=swap" rel="stylesheet" />
+    <link href="https://fonts.googleapis.com/css2?family=Big+Shoulders+Display:wght@500;800;900&family=Manrope:wght@400;500;700&display=swap" rel="stylesheet" />
+    <link href="https://fonts.googleapis.com/css2?family=Pirata+One&display=block" rel="stylesheet" />
     <link rel="preload" as="fetch" href="/media/studio-360-2k.jpg" crossorigin />
     <link rel="stylesheet" href="/src/style.css" />
     <noscript><style>

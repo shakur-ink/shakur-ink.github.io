@@ -113,6 +113,11 @@ by default and pauses when the page is hidden. Save-data / 2G visitors skip medi
 and high-resolution upgrades. Reduced-motion visitors skip the film and
 decorative motion.
 
+First load: an inline head script shows the loader from the first paint, so the
+hero is never seen in fallback fonts. The loader stays until the 2k panorama and
+the display fonts are ready (fonts capped at 3 s), then fades into a gentle
+push-in. If the app script fails to load, the loader steps aside after 15 s.
+
 ## Sharper studio
 
 The 2K JPG loads first with real download progress; a 4K (phone) or 6K (desktop)

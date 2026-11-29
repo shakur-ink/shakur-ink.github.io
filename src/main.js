@@ -53,7 +53,7 @@ let dragging = null;
 let viewWidth = innerWidth;
 let viewHeight = innerHeight;
 let chapters = [];
-const intro = { fov: reduced ? 0 : 22 };
+const intro = { fov: reduced ? 0 : 12 };
 const drag = { lon: 0, lat: 0, targetLon: 0, targetLat: 0 };
 const pointer = { x: 0, y: 0 };
 const look = { current: new THREE.Vector3(), projected: new THREE.Vector3(), forward: new THREE.Vector3() };
@@ -1548,6 +1548,10 @@ function tick(time, deltaTime) {
       u.uTexB.value = textureA;
       u.uBiasA.value = u.uBiasB.value;
       u.uMix.value = 0;
+      // The preview also stands in for light/patch maps until they load; repoint before closing its bitmap.
+      for (const key of ['uTexLight', 'uLightMap', 'uPatch', 'uPatchLight']) {
+        if (u[key].value === previous) u[key].value = textureA;
+      }
       disposeTexture(previous);
     }
   }
@@ -1566,6 +1570,12 @@ async function boot() {
   body.classList.add('is-loading');
   if ('scrollRestoration' in history) history.scrollRestoration = 'manual';
   const initialHash = location.hash;
+  // Hold the loader until the display faces arrive (capped) so the hero never reflows on reveal.
+  const fontsReady = Promise.race([
+    Promise.all(['900 1em "Big Shoulders Display"', '400 1em "Pirata One"', '400 1em Manrope', '700 1em Manrope']
+      .map((face) => document.fonts?.load(face))).catch(() => {}),
+    new Promise((resolve) => setTimeout(resolve, 3000)),
+  ]);
   const filmTask = setupFilm();
   try {
     initScene();
@@ -1592,12 +1602,14 @@ async function boot() {
   body.dataset.mode = mode;
   gsap.ticker.add(tick);
   $('#loaderBar').style.transform = 'scaleX(1)';
+  await fontsReady;
   body.classList.remove('is-loading');
   body.classList.add('is-ready');
   if (!reduced && !initialHash) {
-    gsap.to(intro, { fov: 0, duration: 2.2, ease: 'expo.out' });
-    gsap.from('.hero__title span', { y: 55, opacity: 0, stagger: .1, duration: 1.1, ease: 'expo.out' });
-    gsap.from('.hero .kicker, .hero__sub, .hero__cta', { y: 20, opacity: 0, stagger: .08, duration: .8, delay: .2 });
+    // A gentle push-in that starts under the fading loader instead of a wide-angle snap.
+    gsap.to(intro, { fov: 0, duration: 2.6, ease: 'power3.out' });
+    gsap.from('.hero__title span', { y: 40, opacity: 0, stagger: .09, duration: 1, delay: .25, ease: 'expo.out' });
+    gsap.from('.hero .kicker, .hero__sub, .hero__cta', { y: 16, opacity: 0, stagger: .08, duration: .8, delay: .45, ease: 'power3.out' });
   } else intro.fov = 0;
   if (initialHash) navigate(initialHash, true);
   document.fonts?.ready.then(() => ScrollTrigger.refresh());
