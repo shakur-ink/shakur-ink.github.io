@@ -42,6 +42,12 @@ Edit `src/config.js`:
   public site URL. `SHOP.url` (currently `https://shakur-ink.github.io/`) makes
   canonical and social-image URLs absolute. When a custom domain is bought, update
   it and add `public/CNAME`.
+- Search: the build writes `robots.txt` and `sitemap.xml` from `SHOP.url`
+  (see `vite.config.js`). The page carries `TattooParlor` data (address, map
+  pin, hours, the four artists with their Instagram profiles) and `FAQPage`
+  data mirroring the visible FAQ. Submit the sitemap in Google Search Console
+  and Bing Webmaster Tools, and link the site from the studio's Google
+  Business Profile and Instagram bios.
 - Hosting: `.github/workflows/pages.yml` tests, builds and deploys `dist` to
   GitHub Pages on every push to `main`. The site is served from the root of the
   `shakur-ink` GitHub account (repo `shakur-ink.github.io`), so asset paths stay

@@ -132,7 +132,8 @@ export function renderContent() {
   const streetAddress = `${building}, ${street}, ${suite}`;
   const schema = {
     '@context': 'https://schema.org', '@type': 'TattooParlor', name: SHOP.name,
-    description: 'A tattoo studio in Nairobi. Meet four artists and enquire about a custom piece.',
+    ...(SHOP.url ? { '@id': `${SHOP.url}#studio` } : {}),
+    description: 'A tattoo studio on Moi Avenue in Nairobi CBD. Four resident artists working in fine line, illustrative, black and grey realism and blackwork, plus private sessions and tattoo supplies.',
     image: absolute('/media/og.jpg'), areaServed: SHOP.city,
     address: { '@type': 'PostalAddress', streetAddress, addressLocality: SHOP.city, addressCountry: 'KE' },
     geo: { '@type': 'GeoCoordinates', ...SHOP.geo }, hasMap: SHOP.maps,
@@ -140,7 +141,16 @@ export function renderContent() {
     ...(bookingConfigured() ? { telephone: `+${SHOP.whatsapp}` } : {}),
     ...(SHOP.openingHours.length ? { openingHours: SHOP.openingHours } : {}),
     ...(SHOP.instagram ? { sameAs: [SHOP.instagram] } : {}),
+    employee: ARTISTS.map((a) => ({
+      '@type': 'Person', name: a.name, jobTitle: `Tattoo artist, ${a.style}`, sameAs: [profileURL(a)],
+    })),
   };
+  // Mirrors the visible FAQ so search and AI answers can quote it.
+  const faqSchema = {
+    '@context': 'https://schema.org', '@type': 'FAQPage',
+    mainEntity: FAQ.map(([q, answer]) => ({ '@type': 'Question', name: q, acceptedAnswer: { '@type': 'Answer', text: answer } })),
+  };
+  const ldJson = (data) => `<script type="application/ld+json">${JSON.stringify(data).replace(/</g, '\\u003c')}</script>`;
   return {
     head: `<meta property="og:image" content="${esc(absolute('/media/og.jpg'))}">
       <meta property="og:type" content="website">
@@ -148,7 +158,8 @@ export function renderContent() {
       <meta name="twitter:card" content="summary_large_image">
       <meta name="twitter:image" content="${esc(absolute('/media/og.jpg'))}">
       ${SHOP.url ? `<link rel="canonical" href="${esc(SHOP.url)}"><meta property="og:url" content="${esc(SHOP.url)}">` : ''}
-      <script type="application/ld+json">${JSON.stringify(schema).replace(/</g, '\\u003c')}</script>`,
+      ${ldJson(schema)}
+      ${ldJson(faqSchema)}`,
     stations: ARTISTS.map((a, i) => `<section class="chapter chapter--station" id="station-${a.id}" data-shot="station" data-index="${i}" aria-labelledby="name-${a.id}">
       <article class="panel panel--station">
         <div class="station__num" aria-hidden="true">${a.station}</div>

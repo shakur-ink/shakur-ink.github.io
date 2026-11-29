@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { bookingConfigured, bookingLink, bookingMessage, bookingNumber, esc, privateLink, privateMessage, privateNumber, renderContent, storeMessage, storeNumber, validateStoreEnquiry, waLink, workLink } from '../src/content.js';
-import { ARTISTS, SHOP } from '../src/config.js';
+import { ARTISTS, FAQ, SHOP } from '../src/config.js';
 
 const toon = ARTISTS.find((a) => a.id === 'toon');
 const textOf = (url) => new URL(url).searchParams.get('text');
@@ -46,6 +46,10 @@ test('server-rendered artist content is complete and HTML data is escaped', () =
   assert.ok(!rendered.stations.includes('Portfolio soon'));
   assert.ok(!rendered.footer.includes('254700000000'));
   assert.ok(rendered.head.includes('application/ld+json'));
+  const [studio, faq] = rendered.head.split('application/ld+json">').slice(1).map((part) => JSON.parse(part.split('</script>')[0]));
+  assert.deepEqual(studio.employee.map((p) => p.sameAs[0]), ARTISTS.map((a) => `https://www.instagram.com/${encodeURIComponent(a.instagram)}/`));
+  assert.equal(faq['@type'], 'FAQPage');
+  assert.equal(faq.mainEntity.length, FAQ.length);
 });
 test('each station links to its own portfolio and phone, and books straight into that artist\'s WhatsApp', () => {
   const { stations, portfolios } = renderContent();
