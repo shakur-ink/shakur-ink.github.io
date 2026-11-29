@@ -1678,9 +1678,8 @@ function mountTv() {
   frame.src = `https://www.youtube-nocookie.com/embed/${video.id}?${params}`;
   frame.addEventListener('load', () => {
     // Repeat the iframe-API handshake until the player answers; it can boot after the frame's load event.
-    let tries = 0;
     const hello = () => {
-      if (tvState.frame !== frame || tvState.ready || tries++ > 40) return;
+      if (tvState.frame !== frame || tvState.ready) return;
       frame.contentWindow?.postMessage(JSON.stringify({ event: 'listening', id: 'shakur-tv', channel: 'widget' }), 'https://www.youtube-nocookie.com');
       setTimeout(hello, 500);
     };
@@ -1688,7 +1687,8 @@ function mountTv() {
   });
   tvGlass.append(frame);
   tvState.frame = frame;
-  tvState.timer = setTimeout(() => { if (!tvState.ready) failTv(); }, 25000);
+  // Slow connections can take a while to boot YouTube; give up (keeping the thumbnail) after 40 s.
+  tvState.timer = setTimeout(() => { if (!tvState.ready) failTv(); }, 40000);
 }
 function unmountTv() {
   clearTimeout(tvState.timer);
