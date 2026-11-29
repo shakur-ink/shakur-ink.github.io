@@ -132,7 +132,14 @@ test('portfolio tabs show each artist\'s artwork locally and link each image to 
   await tabs.getByRole('tab', { name: /Shakur/ }).click();
   const shakur = page.getByRole('tabpanel', { name: /Shakur/ });
   await expect(shakur.locator('.portfolio-gallery img')).toHaveCount(6);
-  await expect(shakur.locator('.portfolio-gallery img').first()).toHaveAttribute('src', '/media/work/shakur-2026-11-07.jpg');
+  await expect(shakur.locator('.portfolio-gallery img').first()).toHaveAttribute('src', '/media/work/thumbs/shakur-2026-11-07.jpg');
+  // Every tile matches its image's own proportions, so no artwork is cropped away.
+  await shakur.evaluate((el) => Promise.all([...el.querySelectorAll('.portfolio-gallery img')].map((img) => { img.loading = 'eager'; return img.decode().catch(() => {}); })));
+  const crops = await shakur.locator('.portfolio-gallery img').evaluateAll((imgs) => imgs.map((img) => {
+    const box = img.closest('.work__tile').getBoundingClientRect();
+    return Math.abs(box.width / box.height - img.naturalWidth / img.naturalHeight) / (img.naturalWidth / img.naturalHeight);
+  }));
+  for (const crop of crops) expect(crop).toBeLessThan(0.02);
   await expect(shakur.locator('.portfolio-gallery a').first()).toHaveAttribute('href', 'https://www.instagram.com/shakur_ink/p/DfeKjt8o2rW/');
   await expect(page.locator('.work-panel:visible')).toHaveCount(1);
   await tabs.getByRole('tab', { name: /Shakur/ }).press('ArrowRight');
@@ -159,6 +166,8 @@ test('portfolio lightbox previews artwork, steps between pieces, and hands the p
   const lb = page.locator('#lightbox');
   await expect(lb).toBeVisible();
   await expect(lb.locator('#lightboxCount')).toHaveText('1 / 6');
+  await expect(lb.locator('#lightboxImg')).toHaveAttribute('src', '/media/work/shakur-2026-11-07.jpg');
+  await expect.poll(() => lb.locator('#lightboxImg').evaluate((img) => img.complete && img.naturalHeight > 1000)).toBe(true);
   expect(await lb.locator('#lightboxCount').evaluate(el => el.getBoundingClientRect().height)).toBeLessThanOrEqual(14);
   await expect(lb.locator('#lightboxIg')).toHaveAttribute('href', 'https://www.instagram.com/shakur_ink/p/DfeKjt8o2rW/');
   await lb.getByRole('button', { name: 'Next piece' }).click();

@@ -76,15 +76,19 @@ test('artist portfolios show the first six grid posts with local images and sour
     ['Dfbtkr6ocN8', '/media/work/shakur-2026-11-07-2.jpg', 'Nov 7, 2026'],
   ]) {
     assert.ok(shakur.includes(`href="https://www.instagram.com/shakur_ink/p/${post}/"`));
-    assert.ok(shakur.includes(`src="${image}"`));
+    assert.ok(shakur.includes(`src="${image.replace('/media/work/', '/media/work/thumbs/')}"`));
+    assert.ok(shakur.includes(` ${image} `), `${image} is offered at full size in srcset`);
     assert.ok(shakur.includes(`<span>${date}</span>`));
   }
-  assert.equal((shakur.match(/<figure class="work__tile">/g) || []).length, 6);
+  assert.equal((shakur.match(/<figure class="work__tile"/g) || []).length, 6);
+  // Tiles take each piece's posted proportions instead of a square crop.
+  assert.ok(shakur.includes('<figure class="work__tile" style="--ar: 1339 / 1440">'));
+  assert.ok(shakur.includes('width="1339" height="1440" alt="'));
   for (const [id, handle] of [
     ['kabro', 'kabro_ink'], ['toon', 'Toon.Ink_Ke'], ['braxy', 'Braxxy_tattoos'],
   ]) {
     const section = panel(id);
-    assert.equal((section.match(/<figure class="work__tile">/g) || []).length, 6);
+    assert.equal((section.match(/<figure class="work__tile"/g) || []).length, 6);
     assert.ok(section.includes(`href="https://www.instagram.com/${handle}/p/`));
   }
   for (const id of ['kabro', 'toon', 'shakur', 'braxy']) {

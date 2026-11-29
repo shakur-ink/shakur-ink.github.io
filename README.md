@@ -52,9 +52,15 @@ Edit `src/config.js`:
   Instagram grid (pinned posts included) as local preview images, with dates
   and links to the originals. The images were fetched from the public post
   pages in November 2026; this is a curated snapshot, not an automatically
-  refreshed Instagram feed. Refresh by adding image files under
-  `public/media/work/` and updating each artist's `work` entries with `src`,
-  `post`, `posted` and descriptive `alt` text. Each station card previews three
+  refreshed Instagram feed. Each piece uses the full posted photo, not
+  Instagram's square grid crop: `public/media/work/{name}.jpg` is the full image
+  (longest edge 1440px, used by the lightbox) and
+  `public/media/work/thumbs/{name}.jpg` is a 720px copy for tiles and previews.
+  Refresh by adding both files and updating each artist's `work` entries with
+  `src`, `size` (`[width, height]` of the full image), `post`, `posted` and
+  descriptive `alt` text. Gallery tiles take each piece's own proportions
+  (masonry columns on desktop, equal-height swipe slides on phones), so nothing
+  is cropped. Each station card previews three
   pieces and links to `#work-{id}`, which opens that artist's tab in the
   portfolio section. Without JavaScript, all portfolios show stacked.
 - **Studio supplies (`STORE` in `src/config.js`):** powers the 360° Supply

@@ -521,9 +521,9 @@ body::before { content: ''; position: fixed; inset: 0; background: var(--ink) ur
 }
 .work-panel__links > a:first-child:hover { color: var(--gold-hi); border-color: var(--gold); }
 .work-panel__links .btn { --pad: 13px 20px; font-size: 12px; }
-.portfolio-gallery { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
-.portfolio-gallery .work__tile { aspect-ratio: 1; }
-.portfolio-gallery .work__tile:first-child { grid-column: span 2; grid-row: span 2; }
+/* Masonry columns keep every piece in its posted proportions (--ar comes from config sizes). */
+.portfolio-gallery { columns: 3; column-gap: 12px; }
+.portfolio-gallery .work__tile { aspect-ratio: var(--ar, 4 / 5); margin-bottom: 12px; break-inside: avoid; }
 .portfolio-empty { color: var(--bone-dim); }
 .portfolio-empty a { color: var(--gold-hi); }
 .has-tabs .work-panel:not([hidden]) .work-panel__head,
@@ -654,13 +654,16 @@ body::before { content: ''; position: fixed; inset: 0; background: var(--ink) ur
   .work-panel__links { gap: 8px 14px; }
   .work-panel__links .btn { --pad: 10px 12px; letter-spacing: .06em; }
   .portfolio-gallery {
-    grid-template-columns: none; grid-auto-flow: column; grid-auto-columns: 78%; gap: 10px;
+    columns: auto; display: flex; align-items: center; gap: 10px;
     overflow-x: auto; overscroll-behavior-x: contain; scroll-snap-type: x mandatory;
     padding-inline: 20px; scroll-padding-inline: 20px; scrollbar-width: none;
   }
   .portfolio-gallery::-webkit-scrollbar { display: none; }
-  .portfolio-gallery .work__tile { scroll-snap-align: start; }
-  .portfolio-gallery .work__tile:first-child { grid-column: auto; grid-row: auto; }
+  /* Equal-height slides at their own width; wide pieces shrink so one never overflows the screen. */
+  .portfolio-gallery .work__tile {
+    flex: none; width: auto; margin: 0; scroll-snap-align: start;
+    height: min(440px, 58svh, calc(84vw / (var(--ar, 4 / 5))));
+  }
 
   .process { padding: 100px 20px; }
   .process__steps, .footer__grid { grid-template-columns: 1fr; }
@@ -692,7 +695,7 @@ body::before { content: ''; position: fixed; inset: 0; background: var(--ink) ur
   .hero { max-width: 56%; padding-top: max(66px, env(safe-area-inset-top)); padding-bottom: max(12px, env(safe-area-inset-bottom)); }
   .hero__sub, .hero__cta { margin-top: 10px; }
   .panel { width: min(44%, 420px); }
-  .portfolio-gallery { grid-auto-columns: min(60vw, 65svh); }
+  .portfolio-gallery .work__tile { height: min(68svh, calc(56vw / (var(--ar, 4 / 5)))); }
   .veil::before { background: linear-gradient(90deg, rgba(11, 10, 9, .92), rgba(11, 10, 9, .7) 40%, transparent 70%); }
 }
 

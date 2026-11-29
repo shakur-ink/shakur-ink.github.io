@@ -83,8 +83,17 @@ const productAskHref = (p, variant = p.variants[0]) => esc(waLink(
   productAskMessage(storeOwnerName(), p, variant),
   storeNumber(),
 ));
-const workTile = (a, work) => `<figure class="work__tile"><a href="${esc(postURL(a, work))}" target="_blank" rel="noopener noreferrer">
-  <img src="${esc(work.src)}" alt="${esc(work.alt)}" loading="lazy" decoding="async">
+// Portfolio images keep the artist's framing: thumbs/ holds a 720px copy, src the full piece.
+const workThumb = (work) => work.src.replace('/media/work/', '/media/work/thumbs/');
+const workImage = (work, alt = work.alt) => {
+  const [w, h] = work.size || [];
+  if (!w || !h) return `<img src="${esc(work.src)}" alt="${esc(alt)}" loading="lazy" decoding="async">`;
+  const scale = Math.min(1, 720 / Math.max(w, h));
+  const srcset = scale < 1 ? ` srcset="${esc(workThumb(work))} ${Math.round(w * scale)}w, ${esc(work.src)} ${w}w" sizes="(max-width: 820px) 80vw, 30vw"` : '';
+  return `<img src="${esc(workThumb(work))}"${srcset} width="${w}" height="${h}" alt="${esc(alt)}" loading="lazy" decoding="async">`;
+};
+const workTile = (a, work) => `<figure class="work__tile"${work.size ? ` style="--ar: ${work.size[0]} / ${work.size[1]}"` : ''}><a href="${esc(postURL(a, work))}" target="_blank" rel="noopener noreferrer">
+  ${workImage(work)}
   <span class="sr-only">, Instagram post from ${esc(work.posted)}, opens in a new tab</span>
   <figcaption aria-hidden="true"><span>${esc(work.posted)}</span><i>View post ↗</i></figcaption></a></figure>`;
 const workGallery = (a) => a.work.length
@@ -95,13 +104,13 @@ const workPeek = (a) => {
   const shown = a.work.slice(0, 3);
   const more = a.work.length - shown.length;
   return `<a class="work-peek" href="#work-${a.id}" data-work-link="${a.id}" aria-label="See ${esc(a.name)}’s work (${a.work.length} pieces)">
-    ${shown.map((work) => `<img src="${esc(work.src)}" alt="" loading="lazy" decoding="async">`).join('')}
+    ${shown.map((work) => `<img src="${esc(work.size ? workThumb(work) : work.src)}" alt="" loading="lazy" decoding="async">`).join('')}
     <span class="work-peek__more"><b>${more > 0 ? `+${more}` : 'See'}</b>${more > 0 ? 'See all' : 'the work'}</span></a>`;
 };
 const privateNames = (join = ' or ') => privateArtists().map((a) => esc(a.name)).join(join);
 const privateHref = (a) => esc(privateLink(a.id));
 const pickerRow = (a, href, label) => `<li><a class="picker__row" href="${href}" target="_blank" rel="noopener noreferrer" data-picker-artist="${a.id}" aria-label="${esc(label)}">
-  ${a.work[0] ? `<img src="${esc(a.work[0].src)}" alt="" loading="lazy" decoding="async">` : '<span class="picker__thumb"></span>'}
+  ${a.work[0] ? `<img src="${esc(a.work[0].size ? workThumb(a.work[0]) : a.work[0].src)}" alt="" loading="lazy" decoding="async">` : '<span class="picker__thumb"></span>'}
   <span class="picker__who"><b>${esc(a.name)}</b><small><span class="picker__station">Station ${a.station} · </span>${esc(a.style)}</small></span>
   <span class="picker__go" aria-hidden="true">WhatsApp ↗</span></a></li>`;
 const callLink = (a) => bookingConfigured(a.whatsapp)

@@ -561,8 +561,14 @@ function renderLightbox() {
   $('#lightboxTitle').textContent = artist.name;
   $('#lightboxCount').textContent = `${lbState.index + 1} / ${artist.work.length}`;
   const img = $('#lightboxImg');
+  if (work.size) { img.width = work.size[0]; img.height = work.size[1]; }
+  else { img.removeAttribute('width'); img.removeAttribute('height'); }
   img.src = work.src;
   img.alt = work.alt;
+  for (const step of [1, -1]) {
+    const next = artist.work[(lbState.index + step + artist.work.length) % artist.work.length];
+    if (next && next !== work) new Image().src = next.src;
+  }
   $('#lightboxDesc').textContent = work.alt;
   $('#lightboxDate').textContent = work.posted;
   $('#lightboxIg').href = `https://www.instagram.com/${encodeURIComponent(artist.instagram)}/p/${encodeURIComponent(work.post)}/`;
