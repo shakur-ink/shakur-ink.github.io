@@ -656,8 +656,11 @@ body::before { content: ''; position: fixed; inset: 0; background: var(--ink) ur
   .theme-toggle__label { display: none; }
 }
 
-@media (max-width: 360px) {
+@media (max-width: 390px) {
   .nav__book-detail { display: none; }
+}
+@media (max-width: 360px) {
+  .location h2 { font-size: clamp(36px, 11vw, 40px); }
   .hero__cta .btn, .panel__cta .btn { --pad: 8px 6px; font-size: 11px; }
 }
 

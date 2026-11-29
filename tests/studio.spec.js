@@ -316,6 +316,18 @@ test('daylight hero opens over the photo without changing the station treatment'
 
 test.describe('phone controls', () => {
   test.skip(({ isMobile }) => !isMobile, 'Requires a touch viewport');
+  test('Artists menu link focuses the first station without errors', async ({ page }) => {
+    const errors = [];
+    page.on('pageerror', error => errors.push(error.message));
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await ready(page);
+    await page.getByRole('button', { name: 'Menu' }).tap();
+    await page.getByRole('navigation', { name: 'Main' }).getByRole('link', { name: 'Artists' }).tap();
+    await expect.poll(() => page.evaluate(() => window.__studio.state.activeStation)).toBe(0);
+    await expect(page.locator('#station-kabro')).toBeFocused();
+    await expect(page.locator('.nav__links')).toBeHidden();
+    expect(errors).toEqual([]);
+  });
   for (const [width, height] of [[320, 568], [375, 667], [430, 932], [844, 390]]) {
     test(`hero actions and section menu fit at ${width}×${height}`, async ({ page }) => {
       await page.setViewportSize({ width, height });
@@ -344,7 +356,6 @@ test.describe('phone controls', () => {
       expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(width);
     });
   }
-
   test('station artwork opens in view, swipes independently, and booking stays dismissible', async ({ page }) => {
     await page.setViewportSize({ width: 320, height: 568 });
     await page.emulateMedia({ reducedMotion: 'reduce' });
@@ -376,6 +387,15 @@ test.describe('phone controls', () => {
     expect(await page.evaluate(() => scrollY)).toBe(scrollBefore);
   });
 });
+test('Skip link moves keyboard focus to the first artist station', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await ready(page);
+  const skipLink = page.getByRole('link', { name: 'Skip to artists' });
+  await skipLink.focus();
+  await expect(skipLink).toBeFocused();
+  await page.keyboard.press('Enter');
+  await expect(page.locator('#station-kabro')).toBeFocused();
+});
 test('texture failure preserves content and booking instead of stranding the loader', async ({ page }) => {
   await page.route('**/media/studio-360-2k.jpg', (r) => r.abort());
   await ready(page);
@@ -396,12 +416,13 @@ test('Visit leads to the studio address, pinned map and directions even if the m
   const pin = '-1.2840726758751126,36.82512036765532';
   await page.route('https://www.google.com/maps?**', route => route.abort());
   await page.emulateMedia({ reducedMotion: 'reduce' });
-  if (!isMobile) await page.setViewportSize({ width: 821, height: 900 });
+  await page.setViewportSize(isMobile ? { width: 320, height: 844 } : { width: 821, height: 900 });
   await ready(page);
   await expect(page.locator('.nav__book')).toBeInViewport({ ratio: 1 });
   if (isMobile) await page.getByRole('button', { name: 'Menu' }).click();
   await page.getByRole('link', { name: 'Visit', exact: true }).click();
   const location = page.getByRole('region', { name: 'Commonwealth House' });
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(isMobile ? 320 : 821);
   await expect(location.getByRole('heading')).toBeInViewport();
   await expect(location.locator('address')).toContainText('Moi Avenue, Nairobi');
   await expect(location.locator('address')).toContainText('4th floor, Room 403');

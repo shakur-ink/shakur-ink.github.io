@@ -213,11 +213,15 @@ function registerFilmChapter() {
   ScrollTrigger.refresh();
 }
 
+function navSection(hash) {
+  const id = hash === '#artists' ? `station-${ARTISTS[0].id}` : hash.slice(1);
+  return document.getElementById(id);
+}
 function navigate(hash, immediate = false) {
   const workId = hash.startsWith('#work-') && selectWork(hash.slice(6)) ? (mobile() ? 'workTabs' : 'portfolios') : null;
-  const id = workId || (hash === '#artists' ? `station-${ARTISTS[0].id}` : hash.slice(1));
-  const target = document.getElementById(id);
+  const target = workId ? document.getElementById(workId) : navSection(hash);
   if (!target) return;
+  const id = target.id;
   const headerOffset = mobile() ? $('.nav').offsetHeight + 12 : 90;
   const y = id === 'top' ? 0 : target.getBoundingClientRect().top + scrollY
     + (target.classList.contains('chapter') ? innerHeight * .05 : -headerOffset);
@@ -427,15 +431,15 @@ document.addEventListener('keydown', (e) => {
 });
 if ('IntersectionObserver' in window) {
   const inView = new Set();
+  const sections = navLinks.map((link) => [link, navSection(link.hash)]);
   const observer = new IntersectionObserver((entries) => {
     for (const entry of entries) inView[entry.isIntersecting ? 'add' : 'delete'](entry.target.id);
-    for (const link of navLinks) {
-      if (inView.has(link.hash.slice(1))) link.setAttribute('aria-current', 'location');
+    for (const [link, section] of sections) {
+      if (section && inView.has(section.id)) link.setAttribute('aria-current', 'location');
       else link.removeAttribute('aria-current');
     }
   }, { rootMargin: '-45% 0px -54% 0px' });
-  navLinks.forEach((link) => {
-    const section = document.getElementById(link.hash.slice(1));
+  sections.forEach(([, section]) => {
     if (section) observer.observe(section);
   });
 }
@@ -1047,8 +1051,9 @@ document.addEventListener('click', (e) => {
   if (anchor && anchor.hash.length > 1) {
     e.preventDefault();
     navigate(anchor.hash);
-    if (mobile() && navLinks.includes(anchor)) {
-      const section = document.getElementById(anchor.hash.slice(1));
+    if (anchor.classList.contains('skip-link') || (mobile() && navLinks.includes(anchor))) {
+      const section = navSection(anchor.hash);
+      if (!section) return;
       section.tabIndex = -1;
       section.focus({ preventScroll: true });
     }
